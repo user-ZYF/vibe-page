@@ -194,7 +194,7 @@ const emit = defineEmits<{
 }
 
 .editor-header-title {
-  line-height: 1;
+  line-height: 1.5;
   font-size: 14px;
   font-weight: 500;
   color: var(--editor-text);

@@ -2,24 +2,29 @@
 <template>
   <div class="pages-page app-light-scope">
     <header class="pages-topbar">
-      <span class="pages-logo">VibePage</span>
-      <div class="pages-topbar-right">
-        <span class="pages-user">{{ authStore.userInfo?.nickname || authStore.userInfo?.username }}</span>
-        <span class="pages-logout" @click="handleLogout">退出登录</span>
+      <div class="pages-topbar-inner">
+        <span class="pages-logo">VibePage</span>
+        <div class="pages-topbar-right">
+          <span class="pages-user">{{ authStore.userInfo?.nickname || authStore.userInfo?.username }}</span>
+          <span class="pages-logout" @click="handleLogout">退出登录</span>
+        </div>
       </div>
     </header>
 
     <main class="pages-main">
       <div class="pages-main-head">
-        <h2 class="pages-heading">我的画布</h2>
-        <me-button type="primary" @click="openCreateModal">
-          <PlusOutlined />
-          新建画布
-        </me-button>
+        <h2 class="pages-heading">
+          我的画布
+          <span v-if="pages.length" class="pages-count">{{ pages.length }}</span>
+        </h2>
       </div>
 
-      <a-spin :spinning="isLoading">
-        <div v-if="pages.length" class="pages-grid">
+      <a-spin :spinning="isLoading && !pages.length" :delay="200">
+        <div class="pages-grid">
+          <div class="pages-create" @click="openCreateModal">
+            <PlusOutlined class="pages-create-icon" />
+            <span class="pages-create-text">新建画布</span>
+          </div>
           <PageCard
             v-for="page in pages"
             :key="page.id"
@@ -28,7 +33,6 @@
             @rename="openRenameModal"
             @delete="handleDelete" />
         </div>
-        <a-empty v-else-if="!isLoading" description="还没有画布，点击右上角新建" />
       </a-spin>
     </main>
 
@@ -187,64 +191,104 @@ onMounted(fetchPages);
 .pages {
   &-page {
     min-height: 100vh;
-    background: #f5f6f8;
+    background-color: #fafafa;
+    /* 极淡的点阵纹理 */
+    background-image: radial-gradient(rgba(0, 0, 0, 0.055) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
 
   &-topbar {
-    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    height: 57px;
+    background: #fff;
+    border-bottom: 1px solid #eaeaea;
+  }
+
+  &-topbar-inner {
+    max-width: 1080px;
+    height: 100%;
+    margin: 0 auto;
     padding: 0 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #fff;
-    border-bottom: 1px solid #e8e9eb;
   }
 
   &-logo {
-    font-size: 17px;
-    font-weight: 600;
-    color: #1f2329;
-    letter-spacing: 0.5px;
+    display: inline-block;
+    font-size: 15px;
+    font-weight: 700;
+    color: #18181b;
+    letter-spacing: -0.02em;
   }
 
   &-topbar-right {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
   }
 
   &-user {
-    font-size: 14px;
-    color: #4e5969;
+    font-size: 13px;
+    color: #52525b;
   }
 
   &-logout {
-    font-size: 14px;
-    color: #4e5969;
+    font-size: 13px;
+    color: #a1a1aa;
     cursor: pointer;
+    transition: color 0.15s ease;
+
+    &::before {
+      content: '';
+      display: inline-block;
+      width: 1px;
+      height: 12px;
+      margin-right: 12px;
+      background: #e4e4e7;
+      vertical-align: -1px;
+    }
 
     &:hover {
-      color: #1677ff;
+      color: #18181b;
     }
   }
 
   &-main {
     max-width: 1080px;
     margin: 0 auto;
-    padding: 32px 24px;
+    padding: 32px 24px 64px;
   }
 
   &-main-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 20px;
+    margin-bottom: 24px;
   }
 
   &-heading {
-    font-size: 20px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
     font-weight: 600;
-    color: #1f2329;
+    color: #18181b;
+    letter-spacing: -0.01em;
+  }
+
+  &-count {
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 18px;
+    color: #71717a;
+    background: #f4f4f5;
+    border: 1px solid #e4e4e7;
+    border-radius: 999px;
   }
 
   &-delete-icon {
@@ -256,8 +300,37 @@ onMounted(fetchPages);
 
   &-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 20px;
+  }
+
+  /* 虚线新建卡片：与画布卡片等高 */
+  &-create {
+    min-height: 228px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 1.5px dashed #d4d4d8;
+    border-radius: 10px;
+    color: #a1a1aa;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+      border-color: #a1a1aa;
+      color: #52525b;
+      background: #f4f4f5;
+    }
+  }
+
+  &-create-icon {
+    font-size: 20px;
+  }
+
+  &-create-text {
+    font-size: 13px;
   }
 }
 </style>

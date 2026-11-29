@@ -134,6 +134,27 @@
 }
 
 /* ========== 浅色作用域 ========== */
+/* 登录、列表等非编辑器页面：me-ui 主色系改为墨色，聚焦色同步，形成黑白高级感基调 */
+.app-light-scope,
+.app-light-modal {
+  /* me-ui 主色：墨色 */
+  --me-color-primary: #18181b;
+  --me-color-primary-light-3: #3f3f46;
+  --me-color-primary-light-5: #71717a;
+  --me-color-primary-light-7: #d4d4d8;
+  --me-color-primary-light-8: #e4e4e7;
+  --me-color-primary-light-9: #f4f4f5;
+  --me-color-primary-dark-2: #09090b;
+
+  /* 聚焦强调色：墨色 */
+  --editor-accent: #18181b;
+  --editor-accent-hover: #3f3f46;
+  --editor-accent-bg: rgba(24, 24, 27, 0.08);
+
+  /* 圆角：更现代的 8px */
+  --me-border-radius-base: 8px;
+}
+
 /* 暗色主题下的浅色页面（登录、列表等非编辑器页面），将编辑器变量拉回亮色值 */
 [data-theme="dark"] .app-light-scope,
 [data-theme="dark"] .app-light-modal {

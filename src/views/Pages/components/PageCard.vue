@@ -8,11 +8,25 @@
         <span class="page-card-window-dot page-card-window-dot--green"></span>
       </div>
       <div class="page-card-window-body">
-        <div class="page-card-title">{{ page.title }}</div>
+        <div class="page-card-wireframe">
+          <div class="page-card-wireframe-nav">
+            <span class="page-card-wireframe-dot"></span>
+            <span class="page-card-wireframe-pill"></span>
+          </div>
+          <div class="page-card-wireframe-hero"></div>
+          <div class="page-card-wireframe-row">
+            <span class="page-card-wireframe-block"></span>
+            <span class="page-card-wireframe-block"></span>
+            <span class="page-card-wireframe-block"></span>
+          </div>
+        </div>
       </div>
     </div>
     <div class="page-card-footer">
-      <div class="page-card-time">更新于 {{ formatTime(page.updatedAt) }}</div>
+      <div class="page-card-info">
+        <div class="page-card-title">{{ page.title }}</div>
+        <div class="page-card-time">更新于 {{ formatTime(page.updatedAt) }}</div>
+      </div>
       <div class="page-card-actions" @click.stop>
         <me-tooltip content="重命名" effect="light">
           <span class="page-card-action" @click="emit('rename', page)">
@@ -62,15 +76,16 @@ function formatTime(value: number) {
 .page-card {
   border-radius: 10px;
   background: #fff;
-  border: 1px solid #e8e9eb;
+  border: 1px solid #e4e4e7;
   overflow: hidden;
   cursor: pointer;
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 
   &:hover {
-    border-color: #d4d7dc;
-    box-shadow: 0 8px 24px rgba(31, 35, 41, 0.1);
-    transform: translateY(-2px);
+    border-color: #d4d4d8;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.04),
+      0 8px 16px -8px rgba(0, 0, 0, 0.08);
 
     .page-card-actions {
       opacity: 1;
@@ -88,13 +103,13 @@ function formatTime(value: number) {
     display: flex;
     align-items: center;
     gap: 6px;
-    background: #f5f6f7;
-    border-bottom: 1px solid #eceef0;
+    background: #fafafa;
+    border-bottom: 1px solid #f0f1f3;
   }
 
   &-window-dot {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
 
     &--red { background: #ff5f57; }
@@ -103,42 +118,99 @@ function formatTime(value: number) {
   }
 
   &-window-body {
-    height: 110px;
-    padding: 0 20px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    height: 140px;
+    padding: 14px;
+    background: #fafafa;
   }
 
-  &-title {
-    font-size: 16px;
-    font-weight: 600;
-    color: #1f2329;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 100%;
+  /* 微型线框图：模拟真实页面缩略 */
+  &-wireframe {
+    height: 100%;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #fff;
+    border: 1px solid #eceef0;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+
+  &-wireframe-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &-wireframe-dot {
+    width: 14px;
+    height: 5px;
+    border-radius: 2px;
+    background: #d4d4d8;
+  }
+
+  &-wireframe-pill {
+    width: 22px;
+    height: 5px;
+    border-radius: 2px;
+    background: #e4e4e7;
+  }
+
+  &-wireframe-hero {
+    height: 34px;
+    border-radius: 3px;
+    background: #f0f0f1;
+  }
+
+  &-wireframe-row {
+    flex: 1;
+    display: flex;
+    gap: 5px;
+    min-height: 0;
+  }
+
+  &-wireframe-block {
+    flex: 1;
+    border-radius: 3px;
+    background: #f4f4f5;
+    border: 1px solid #f0f0f1;
   }
 
   &-footer {
     position: relative;
-    padding: 10px 16px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 40px;
+    gap: 8px;
+  }
+
+  &-info {
+    min-width: 0;
+  }
+
+  &-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: #18181b;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &-time {
+    margin-top: 2px;
     font-size: 12px;
-    color: #8f959e;
+    color: #a1a1aa;
   }
 
   &-actions {
+    flex-shrink: 0;
     display: flex;
-    gap: 4px;
+    gap: 2px;
     opacity: 0;
-    transition: opacity 0.2s ease;
+    transition: opacity 0.15s ease;
   }
 
   &-action {
@@ -148,18 +220,19 @@ function formatTime(value: number) {
     align-items: center;
     justify-content: center;
     border-radius: 6px;
-    color: #4e5969;
+    color: #71717a;
     font-size: 14px;
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 
     &:hover {
-      background: #f2f3f5;
-      color: #1677ff;
+      background: #f4f4f5;
+      color: #18181b;
     }
   }
 
   &-action--danger:hover {
-    color: #f53f3f;
+    color: #dc2626;
   }
 }
 </style>

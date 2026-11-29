@@ -4,6 +4,11 @@
 /* 使用 :root 前缀提高选择器优先级，确保覆盖 me-ui 组件默认样式 */
 
 :root {
+  /* Button 按钮：flex 布局下图标与文字间的空白节点会被吞掉，用 gap 保证间距（纯文字按钮只有一个子项，不受影响） */
+  .me-button {
+    gap: 6px;
+  }
+
   /* Input 输入框 - input 模式聚焦 */
   .me-input.is-focus .me-input__wrapper {
     border-color: var(--editor-accent);

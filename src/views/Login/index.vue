@@ -2,7 +2,11 @@
 <template>
   <div class="login-page app-light-scope">
     <div class="login-card">
-      <h1 class="login-title">VibePage</h1>
+      <div class="login-brand">
+        <span class="login-brand-mark">V</span>
+        <h1 class="login-title">VibePage</h1>
+        <p class="login-subtitle">可视化页面搭建平台</p>
+      </div>
       <div class="login-tabs">
         <span
           class="login-tab"
@@ -141,56 +145,107 @@ async function handleSubmit() {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f5f6f8;
+    padding: 24px;
+    background-color: #fafafa;
+    /* 极淡的点阵纹理 */
+    background-image: radial-gradient(rgba(0, 0, 0, 0.055) 1px, transparent 1px);
+    background-size: 24px 24px;
   }
 
   &-card {
     width: 400px;
-    padding: 40px 40px 32px;
-    border-radius: 8px;
+    max-width: 100%;
+    padding: 40px;
+    border-radius: 12px;
     background: #fff;
-    box-shadow: 0 2px 16px rgba(31, 35, 41, 0.06);
+    border: 1px solid #eaeaea;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.03),
+      0 8px 24px -8px rgba(0, 0, 0, 0.06),
+      0 24px 48px -16px rgba(0, 0, 0, 0.06);
+  }
+
+  &-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 28px;
+  }
+
+  &-brand-mark {
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    border-radius: 10px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: #fafafa;
+    background: #18181b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      0 1px 2px rgba(0, 0, 0, 0.15);
   }
 
   &-title {
-    margin-bottom: 24px;
-    font-size: 22px;
+    margin: 0;
+    font-size: 20px;
     font-weight: 600;
-    color: #1f2329;
-    text-align: center;
-    letter-spacing: 0.5px;
+    color: #18181b;
+    letter-spacing: -0.02em;
+  }
+
+  &-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #a1a1aa;
+    letter-spacing: 0.01em;
   }
 
   &-tabs {
     display: flex;
-    justify-content: center;
-    gap: 40px;
-    margin-bottom: 24px;
-    border-bottom: 1px solid #f0f1f3;
+    gap: 4px;
+    margin-bottom: 28px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #f4f4f5;
   }
 
   &-tab {
-    padding: 0 4px 12px;
-    font-size: 15px;
-    color: #8f959e;
+    flex: 1;
+    padding: 7px 0;
+    font-size: 13px;
+    color: #71717a;
+    text-align: center;
+    border-radius: 6px;
     cursor: pointer;
-    border-bottom: 2px solid transparent;
-    transition: color 0.2s ease, border-color 0.2s ease;
+    transition: color 0.15s ease, background-color 0.15s ease;
 
     &:hover {
-      color: #1f2329;
+      color: #18181b;
     }
 
     &.is-active {
-      color: #1677ff;
+      color: #18181b;
       font-weight: 500;
-      border-bottom-color: #1677ff;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
   }
 
   &-submit {
     width: 100%;
-    margin-top: 4px;
+    margin-top: 8px;
+  }
+
+  /* 哑光黑按钮：内嵌顶部高光营造质感 */
+  :deep(.me-button--primary) {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 1px 2px rgba(0, 0, 0, 0.15);
   }
 }
 </style>

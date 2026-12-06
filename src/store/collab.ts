@@ -133,7 +133,7 @@ export const useCollabStore = defineStore('collab', () => {
     // 得到最新一刻的本地操作列表
     const localOps = deriveOps(baseData, localCanvasData()) ?? [];
 
-    // 本地未确认操作对远程 op 做 transform：冲突部分被裁剪（远程后到者优先）
+    // 本地未确认操作对远程 op 做 transform：结构性冲突被裁剪，属性值冲突保留后重发覆盖（LWW）
     const { ops: survivingOps, dropped } = filterLocalOps(localOps, msg.ops, baseData, msg.canvasData);
     if (dropped) {
       message.warning('你的部分修改与协作者冲突，已同步为最新版本');

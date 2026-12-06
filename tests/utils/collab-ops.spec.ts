@@ -136,16 +136,19 @@ describe('filterLocalOps', () => {
     expect(dropped).toBe(true);
   });
 
-  it('同元素同字段冲突：本地该字段被剔除，其余保留', () => {
+  it('同元素同字段冲突：本地修改完整保留，重放后覆盖远程值（LWW）', () => {
     const base = makeCanvasData([el('a', { text: 'x', alias: 'a' })]);
     const localOps: CollabOp[] = [
       { type: OpType.UPDATE, id: 'a', props: { text: 'local', alias: 'mine' } },
     ];
     const remoteOps: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'remote' } }];
-    const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
-    expect(ops).toHaveLength(1);
-    expect((ops[0] as { props: Record<string, unknown> }).props).toEqual({ alias: 'mine' });
-    expect(dropped).toBe(true);
+    const remoteBase = applyOps(base, remoteOps);
+    const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, remoteBase);
+    expect(ops).toEqual(localOps);
+    expect(dropped).toBe(false);
+    // 重放到远程结果之上：本地值覆盖远程同名属性
+    const merged = applyOps(remoteBase, ops);
+    expect(merged.root.children[0]).toMatchObject({ text: 'local', alias: 'mine' });
   });
 
   it('同元素移动冲突：本地 move 丢弃', () => {
@@ -193,7 +196,7 @@ describe('filterLocalOps', () => {
         element: el('n') as unknown as CollabAddOp['element'],
       },
     ];
-    const remoteOps: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'remote' } }];
+    const remoteOps: CollabOp[] = [{ type: OpType.REMOVE, id: 'a' }];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
     expect(ops).toEqual([localOps[1]]);
     expect(dropped).toBe(true);
@@ -255,7 +258,7 @@ describe('filterLocalOps', () => {
     expect(merged.styleRules![0].style).toEqual({ color: 'blue', margin: '4px' });
   });
 
-  it('同一样式规则同名属性冲突：本地该属性被剔除', () => {
+  it('同一样式规则同名属性冲突：本地补丁完整保留，重放后覆盖远程值（LWW）', () => {
     const base = makeCanvasData([]);
     base.styleRules = [
       { type: 0, selector: '.a', style: { color: 'red' } },
@@ -271,10 +274,47 @@ describe('filterLocalOps', () => {
     const remoteOps: CollabOp[] = [
       { type: OpType.STYLE_SET, selector: '.a', ruleType: StyleRuleTypeEnum.UNDEFINED, style: { color: 'green' } },
     ];
+    const remoteBase = applyOps(base, remoteOps);
+    const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, remoteBase);
+    expect(ops).toEqual(localOps);
+    expect(dropped).toBe(false);
+    const merged = applyOps(remoteBase, ops);
+    expect(merged.styleRules![0].style).toEqual({ color: 'blue', margin: '2px' });
+  });
+
+  it('远程删除整条规则：本地属性补丁丢弃', () => {
+    const base = makeCanvasData([]);
+    base.styleRules = [
+      { type: 0, selector: '.a', style: { color: 'red' } },
+    ] as CanvasStorageData['styleRules'];
+    const localOps: CollabOp[] = [
+      { type: OpType.STYLE_SET, selector: '.a', ruleType: StyleRuleTypeEnum.UNDEFINED, style: { color: 'blue' } },
+    ];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.STYLE_SET, selector: '.a', ruleType: StyleRuleTypeEnum.UNDEFINED },
+    ];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
-    expect(ops).toHaveLength(1);
-    expect((ops[0] as { style: Record<string, unknown> }).style).toEqual({ margin: '2px' });
+    expect(ops).toHaveLength(0);
     expect(dropped).toBe(true);
+  });
+
+  it('远程修改规则属性：本地删除整条规则保留，重放后规则移除', () => {
+    const base = makeCanvasData([]);
+    base.styleRules = [
+      { type: 0, selector: '.a', style: { color: 'red' } },
+    ] as CanvasStorageData['styleRules'];
+    const localOps: CollabOp[] = [
+      { type: OpType.STYLE_SET, selector: '.a', ruleType: StyleRuleTypeEnum.UNDEFINED },
+    ];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.STYLE_SET, selector: '.a', ruleType: StyleRuleTypeEnum.UNDEFINED, style: { color: 'green' } },
+    ];
+    const remoteBase = applyOps(base, remoteOps);
+    const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, remoteBase);
+    expect(ops).toEqual(localOps);
+    expect(dropped).toBe(false);
+    const merged = applyOps(remoteBase, ops);
+    expect(merged.styleRules).toHaveLength(0);
   });
 
   it('同名多条规则按级联合并比对：前序规则修改也能产生补丁', () => {
@@ -401,10 +441,22 @@ describe('rebaseLocalOps', () => {
     expect(result.dropped).toBe(false);
   });
 
-  it('同字段冲突时保留远程结果并标记本地修改被裁剪', () => {
+  it('同字段冲突时本地修改重放覆盖远程值并继续提交（LWW）', () => {
     const base = makeCanvasData([el('a', { text: 'x' })]);
     const local = makeCanvasData([el('a', { text: 'local' })]);
     const remote = makeCanvasData([el('a', { text: 'remote' })]);
+
+    const result = rebaseLocalOps(base, local, remote);
+
+    expect(result.canvasData).toEqual(local);
+    expect(result.ops).toEqual([{ type: OpType.UPDATE, id: 'a', props: { text: 'local' } }]);
+    expect(result.dropped).toBe(false);
+  });
+
+  it('离线修改的元素被远程删除时本地修改被裁剪', () => {
+    const base = makeCanvasData([el('a', { text: 'x' }), el('b')]);
+    const local = makeCanvasData([el('a', { text: 'local' }), el('b')]);
+    const remote = makeCanvasData([el('b')]);
 
     const result = rebaseLocalOps(base, local, remote);
 

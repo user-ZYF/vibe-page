@@ -70,7 +70,7 @@ function diffProps<T extends object>(from: T, to: T, exclude?: Set<string>): Rec
     const next = to[prop]
     const prev = from[prop]
     if (next === undefined && prev !== undefined) {
-      // undefined 序列化时会丢失
+      // 因为 undefined 在序列化时会丢失
       props[key] = null
     } else if (!isEqual(next, prev)) {
       props[key] = next
@@ -85,7 +85,7 @@ function resolveChildren(data: CanvasStorageData, parentId: string): CanvasInner
   return parent && isParentElement(parent) ? parent.children : null
 }
 
-/** 从父级列表中摘除元素（返回被摘元素；根元素不可摘除） */
+/** 摘除元素（根元素不可摘除） */
 function detachElement(data: CanvasStorageData, id: string): CanvasInnerElement | null {
   if (id === data.root.id) return null
   const walk = (list: CanvasInnerElement[]): CanvasInnerElement | null => {
@@ -323,8 +323,6 @@ export function filterLocalOps(
 ): FilterLocalOpsResult {
   const removedIds = new Set<string>()
   const remoteMoveIds = new Set<string>()
-  const remoteUpdateKeys = new Map<string, Set<string>>()
-  const remoteStyleSetKeys = new Map<string, Set<string>>()
   const remoteStyleRemoveKeys = new Set<string>()
 
   for (const op of remoteOps) {
@@ -340,19 +338,10 @@ export function filterLocalOps(
         remoteMoveIds.add(op.id)
         break
       }
-      case OpType.UPDATE: {
-        const keys = remoteUpdateKeys.get(op.id) ?? new Set<string>()
-        Object.keys(op.props).forEach((k) => keys.add(k))
-        remoteUpdateKeys.set(op.id, keys)
-        break
-      }
       case OpType.STYLE_SET: {
-        const key = styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
-        if (op.style) {
-          const keys = remoteStyleSetKeys.get(key) ?? new Set<string>()
-          for (const k of Object.keys(op.style)) keys.add(k)
-          remoteStyleSetKeys.set(key, keys)
-        } else {
+        // 仅记录整条规则的删除
+        if (!op.style) {
+          const key = styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
           remoteStyleRemoveKeys.add(key)
         }
         break
@@ -429,43 +418,18 @@ export function filterLocalOps(
             dropped = true
             return null
           }
-          const conflicts = remoteUpdateKeys.get(op.id)
-          if (!conflicts) return op
-          const props = { ...op.props }
-          for (const key of conflicts) {
-            // 同名字段被远程更新：本地剔除
-            if (key in props) {
-              delete props[key]
-              dropped = true
-            }
-          }
-          // 本地 update 中没有剩余字段，整个 update 丢弃
-          return Object.keys(props).length ? { ...op, props } : null
+          // 同名字段被远程更新不裁剪：本地修改重放到远程结果之上并重发，后到者覆盖（LWW）
+          return op
         }
         case OpType.STYLE_SET: {
           const key = styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
-          // 目标已被远程删除：整个 set 丢弃
-          if (remoteStyleRemoveKeys.has(key)) {
+          // 整条规则已被远程删除：本地属性补丁无处安放（重放只能重建残缺规则），丢弃
+          if (op.style && remoteStyleRemoveKeys.has(key)) {
             dropped = true
             return null
           }
-          const conflicts = remoteStyleSetKeys.get(key)
-          if (!conflicts) return op
-          // 本地删除整条规则：远程已改写同一条规则则丢弃
-          if (!op.style) {
-            dropped = true
-            return null
-          }
-          const style = { ...op.style }
-          for (const k of conflicts) {
-            // 同名样式被远程更新：本地剔除
-            if (k in style) {
-              delete style[k]
-              dropped = true
-            }
-          }
-          // 本地补丁无剩余属性，整个 set 丢弃
-          return Object.keys(style).length ? { ...op, style } : null
+          // 同名属性被远程更新不裁剪：本地补丁重放后覆盖远程值（LWW）；本地删除整条规则同样保留，重放后规则整体移除
+          return op
         }
         default:
           return op

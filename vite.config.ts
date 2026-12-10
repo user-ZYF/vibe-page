@@ -29,6 +29,11 @@ export default defineConfig(({ mode }) => {
     dedupe: ['vue', '@vue/runtime-core'],
     alias: [
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      /** PostCSS 浏览器端打包时剔除 Node 专用依赖（等价于其 package.json browser 字段的 false），消除 externalized 警告 */
+      ...['fs', 'path', 'url', 'source-map-js'].map((mod) => ({
+        find: new RegExp(`^${mod}$`),
+        replacement: fileURLToPath(new URL('./src/utils/node-builtin-stub.ts', import.meta.url)),
+      })),
     ],
   },
   };

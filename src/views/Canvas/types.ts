@@ -321,12 +321,16 @@ export interface StyleConfig {
 }
 
 
-/** 解析后的 CSS 规则描述 */
+/**
+ * 解析后的 CSS 规则描述
+ */
 export interface ParsedCssRule {
-  /** 选择器文本（atRuleCssText 规则为空字符串） */
+  /** 规则类型 */
+  type: StyleRuleTypeEnum;
+  /** 选择器文本 */
   selector: string;
-  /** 
-   * 样式声明原始内容键值对（EDITABLE，RAW时使用）
+  /**
+   * 样式声明键值对
    * @remarks
    * - 只包含展开的 longhand 属性
    * - kebab-case 键名
@@ -334,19 +338,8 @@ export interface ParsedCssRule {
    * - 不包含非法样式或样式值的键值对
    */
   style: Record<string, string>;
-  /** 完整 at-rule 文本（AT_RULE时使用） */
-  atRuleCssText?: string;
-}
-
-/**
- * 画布样式规则项，按用户输入顺序排列，type 区分可编辑与透传规则。
- * style 承载全量声明（kebab-case，含 !important），是输出的事实来源；
- * 面板编辑使用选择器级 StyleConfig（getStyleConfig），由同名 EDITABLE 规则的 style 合并派生，
- * 不随规则存储，修改后按属性 diff 写回同名规则集
- */
-export interface CanvasStyleRule extends ParsedCssRule {
-  /** 规则类型 */
-  type: StyleRuleTypeEnum;
+  /** 完整规则文本 */
+  ruleBlockText?: string;
 }
 
 /** 同名规则集的聚合视图：key 组成字段 + 级联合并后的声明 */
@@ -355,8 +348,8 @@ export interface MergedStyleRule {
   type: StyleRuleTypeEnum;
   /** 选择器 */
   selector: string;
-  /** 完整 at-rule 文本（AT_RULE 时使用） */
-  atRuleCssText?: string;
+  /** 完整规则文本 */
+  ruleBlockText?: string;
   /** 同名规则按级联合并后的声明（后面的规则覆盖前面同名属性） */
   merged: Record<string, string>;
 }
@@ -999,7 +992,7 @@ export interface CanvasStorageData {
   /** 根元素（含整棵子元素树，与普通元素一样参与协作同步） */
   root: CanvasRootElement;
   /** 样式规则清单 */
-  styleRules?: CanvasStyleRule[];
+  styleRules?: ParsedCssRule[];
 }
 
 /** 单个远程选中的展示矩形 */

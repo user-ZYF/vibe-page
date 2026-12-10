@@ -36,6 +36,20 @@ describe('parseCodeToCanvas', () => {
     expect(styleRules.find((r) => r.selector === '.a .b')?.type).toBe(StyleRuleTypeEnum.RAW);
   });
 
+  it('包含 var() 的简写背景规则经解析生成后仍保留渐变值', () => {
+    const { styleRules } = parseCodeToCanvas(
+      '<div class="app"><h1 class="title">PURE CSS</h1></div>',
+      '.app{--pink:#ff005e}.app .title{background:linear-gradient(90deg, var(--pink), blue);background-size:300% 100%;background-clip:text;color:transparent}'
+    );
+    const rawRule = styleRules.find((r) => r.ruleBlockText?.includes('linear-gradient'));
+    expect(rawRule?.type).toBe(StyleRuleTypeEnum.RAW);
+    expect(rawRule?.selector).toBe('.app .title');
+    const generated = generateCss(styleRules);
+    expect(generated).toContain('linear-gradient(90deg, var(--pink), blue)');
+    expect(generated).toContain('background-size:300% 100%');
+    expect(generated).toContain('color:transparent');
+  });
+
   it('引用但未定义的 class 补空规则', () => {
     const { styleRules } = parseCodeToCanvas('<div class="ghost"></div>', '');
     const rule = styleRules.find((r) => r.selector === '.ghost');
@@ -76,7 +90,7 @@ describe('parseCodeToCanvas', () => {
     expect(children[0].id).toBe('ok');
   });
 
-  it('style 元素内容并入 CSS 规则且排在用户输入 CSS 之前，元素本身不进入画布', () => {
+  it('style 元素内容并入 CSS 规则且排在用户输入 CSS 之后，元素本身不进入画布', () => {
     const { children, styleRules } = parseCodeToCanvas(
       '<style>.a { color: red; }</style><div></div>',
       '.b { color: blue; }'
@@ -84,18 +98,18 @@ describe('parseCodeToCanvas', () => {
     expect(children).toHaveLength(1);
     const aIndex = styleRules.findIndex((r) => r.selector === '.a');
     const bIndex = styleRules.findIndex((r) => r.selector === '.b');
-    expect(aIndex).toBeGreaterThanOrEqual(0);
-    expect(bIndex).toBeGreaterThan(aIndex);
+    expect(bIndex).toBeGreaterThanOrEqual(0);
+    expect(aIndex).toBeGreaterThan(bIndex);
   });
 
-  it('style 元素与用户 CSS 同选择器时用户 CSS 胜出（用户 CSS 位于其下方）', () => {
+  it('style 元素与用户 CSS 同选择器时 style 元素样式胜出（style 元素位于其下方）', () => {
     const { styleRules } = parseCodeToCanvas(
       '<style>.a { color: red; }</style>',
       '.a { color: blue; }'
     );
     const cssText = generateCss(styleRules);
-    expect(cssText).toContain('color: blue');
-    expect(cssText).not.toContain('color: red');
+    expect(cssText).toContain('color: red');
+    expect(cssText).not.toContain('color: blue');
   });
 
   it('head 中的 style 元素内容同样并入 CSS 规则', () => {
@@ -113,8 +127,8 @@ describe('parseCodeToCanvas', () => {
       ''
     );
     const rule = styleRules.find((r) => r.type === StyleRuleTypeEnum.AT_RULE);
-    expect(rule?.atRuleCssText).toContain('@media print');
-    expect(rule?.atRuleCssText).toContain('color: red');
+    expect(rule?.ruleBlockText).toContain('@media print');
+    expect(rule?.ruleBlockText).toContain('color: red');
   });
 
   it('on* 事件属性不进入画布元素模型', () => {

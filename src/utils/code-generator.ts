@@ -25,7 +25,7 @@ import {
 import { CanvasElementTypeEnum, ELEMENT_TYPE_TAG_MAP, LinkTargetEnum, TABLE_SCOPE_ATTR_MAP } from '@/constants/home';
 import { StyleRuleTypeEnum } from '@/constants/style';
 
-import type { CanvasStyleRule } from '@/views/Canvas/types';
+import type { ParsedCssRule } from '@/views/Canvas/types';
 import { sanitizeUrl, sanitizeNavigationUrl, sanitizeAttributeValue, sanitizeCssDeclarationValue, escapeCssLt, isDangerousCssRuleText } from '@/utils/sanitize';
 import { isVoidElement, resolveSafeTagName, resolveHeadingTag } from '@/utils/html-parser';
 
@@ -270,32 +270,17 @@ function elementToHtml(element: CanvasElement, indent: number = 0): string {
 /**
  * 递归收集所有元素的样式，生成 CSS 规则字符串
  */
-function collectCssRules(styleRules: CanvasStyleRule[] = []): string {
+function collectCssRules(styleRules: ParsedCssRule[] = []): string {
   const rules: string[] = [];
 
-  // box-sizing: border-box 是画布元素正常渲染和编辑的默认前提；
-  const hasBoxSizing = styleRules.some((r) => r.selector.trim() === '*' && 'box-sizing' in r.style);
-  if (!hasBoxSizing) {
-    rules.push('* {\n  box-sizing: border-box;\n}');
-  }
-
-  // 画布根元素渲染为 body，浏览器 UA 默认 margin: 8px 与画布预览不一致，导出时清零保持所见即所得；
-  // 输出展开后的长手形式：与解析器经浏览器展开的结果一致，保证解析→生成往返文本稳定
-  // 已有 body 规则声明 margin 时跳过（该规则位于其后，仍会覆盖此复位）
-  const hasBodyMargin = styleRules.some(
-    (r) => r.selector.trim() === 'body' && Object.keys(r.style).some((p) => p === 'margin' || p.startsWith('margin-')),
-  );
-  if (!hasBodyMargin) {
-    rules.push('body {\n  margin-top: 0px;\n  margin-right: 0px;\n  margin-bottom: 0px;\n  margin-left: 0px;\n}');
-  }
-
-  // 按 styleRules 原始顺序输出（style 为事实来源，面板修改已即时写回；at-rule 透传完整文本）
+  // 按 styleRules 原始顺序输出（style 为事实来源，面板修改已即时写回；完整透传规则使用原始文本）
   for (const rule of styleRules) {
-    const { selector, style, atRuleCssText } = rule;
-    if (rule.type === StyleRuleTypeEnum.AT_RULE && atRuleCssText) {
-      // at-rule 为完整规则文本（{} 是其语法结构，不做声明级校验），仅重写 < 防止 </style> 截断样式文本上下文；
-      // CSSOM 兜底复核序列化结果，仍含危险 url() 或 @import 残留的规则整条丢弃
-      const text = escapeCssLt(atRuleCssText);
+    const { type, selector, style, ruleBlockText } = rule;
+    const isRuleBlock = [StyleRuleTypeEnum.RAW, StyleRuleTypeEnum.AT_RULE].includes(type);
+    if (isRuleBlock) {
+      if (!ruleBlockText) continue;
+      // 完整规则文本中的 {} 是其语法结构，不做声明级校验，仅重写 < 防止 </style> 截断样式文本上下文；CSSOM 兜底复核序列化结果，仍含危险 url() 或 @import 残留的规则整条丢弃
+      const text = escapeCssLt(ruleBlockText);
       if (!isDangerousCssRuleText(text)) rules.push(text);
     } else {
       // 属性名须为 CSS 标识符（含 -- 自定义属性），防止脏数据经属性名注入声明
@@ -336,7 +321,7 @@ export function generateHtml(root: CanvasRootElement): string {
  * @param styleRules 样式规则有序清单（可编辑简单单层 class 规则 + 透传 raw 规则）
  * @returns CSS 规则字符串
  */
-export function generateCss(styleRules: CanvasStyleRule[] = []): string {
+export function generateCss(styleRules: ParsedCssRule[] = []): string {
   return collectCssRules(styleRules);
 }
 
@@ -346,7 +331,7 @@ export function generateCss(styleRules: CanvasStyleRule[] = []): string {
  * @param styleRules 样式规则有序清单
  * @returns { html: string, css: string }
  */
-export function generateCode(root: CanvasRootElement, styleRules: CanvasStyleRule[] = []): { html: string; css: string; } {
+export function generateCode(root: CanvasRootElement, styleRules: ParsedCssRule[] = []): { html: string; css: string; } {
   return {
     html: generateHtml(root),
     css: generateCss(styleRules),

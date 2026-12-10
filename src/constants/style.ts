@@ -1,4 +1,4 @@
-import { StyleConfig } from "@/views/Canvas/types";
+import type { ParsedCssRule, StyleConfig } from "@/views/Canvas/types";
 import { CanvasElementTypeEnum } from "./home";
 import { cloneDeep } from "lodash";
 
@@ -18,13 +18,97 @@ export const enum BackgroundTypeEnum {
 export enum StyleRuleTypeEnum {
   /** 未定义 */
   UNDEFINED = 0,
-  /** 可编辑的规则（id或单一class选择器，支持可视化编辑） */
+  /** 可编辑的规则 */
   EDITABLE = 1,
-  /** 原样透传的声明规则（其他选择器，不支持可视化编辑） */
+  /** 原样透传的完整普通样式规则块 */
   RAW = 2,
-  /** 原样透传的 at-rule */
+  /** 原样透传的完整 at-rule */
   AT_RULE = 3,
 }
+
+/** 新建画布默认样式规则 */
+export const DEFAULT_CANVAS_STYLE_RULES: ParsedCssRule[] = [
+  {
+    type: StyleRuleTypeEnum.RAW,
+    selector: '*',
+    style: {},
+    ruleBlockText: '* {\n  box-sizing: border-box;\n}',
+  },
+  {
+    type: StyleRuleTypeEnum.RAW,
+    selector: 'body',
+    style: {},
+    ruleBlockText: 'body {\n  margin-top: 0px;\n  margin-right: 0px;\n  margin-bottom: 0px;\n  margin-left: 0px;\n}',
+  },
+];
+
+/** 常见 CSS 简写属性（浏览器无法序列化时可回退到原文透传） */
+export const CSS_SHORTHAND_PROPERTIES = new Set([
+  'animation',
+  'background',
+  'background-position',
+  'border',
+  'border-block',
+  'border-block-color',
+  'border-block-style',
+  'border-block-width',
+  'border-bottom',
+  'border-color',
+  'border-end-end-radius',
+  'border-end-start-radius',
+  'border-image',
+  'border-inline',
+  'border-inline-color',
+  'border-inline-style',
+  'border-inline-width',
+  'border-left',
+  'border-radius',
+  'border-right',
+  'border-start-end-radius',
+  'border-start-start-radius',
+  'border-style',
+  'border-top',
+  'border-width',
+  'column-rule',
+  'columns',
+  'flex',
+  'flex-flow',
+  'font',
+  'font-variant',
+  'gap',
+  'grid',
+  'grid-area',
+  'grid-column',
+  'grid-row',
+  'grid-template',
+  'inset',
+  'inset-block',
+  'inset-inline',
+  'list-style',
+  'margin',
+  'margin-block',
+  'margin-inline',
+  'mask',
+  'offset',
+  'outline',
+  'overflow',
+  'overscroll-behavior',
+  'padding',
+  'padding-block',
+  'padding-inline',
+  'place-content',
+  'place-items',
+  'place-self',
+  'scroll-margin',
+  'scroll-margin-block',
+  'scroll-margin-inline',
+  'scroll-padding',
+  'scroll-padding-block',
+  'scroll-padding-inline',
+  'text-decoration',
+  'text-emphasis',
+  'transition',
+]);
 
 /** 样式配置类型枚举 */
 export enum StyleConfigTypeEnum {

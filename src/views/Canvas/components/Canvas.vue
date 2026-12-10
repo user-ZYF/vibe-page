@@ -178,5 +178,7 @@ onMounted(() => {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  /* 创建 fixed 定位包含块，将导入内容中的 position: fixed 限制在画布区域内 */
+  transform: translateZ(0);
 }
 </style>

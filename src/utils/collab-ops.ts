@@ -1,14 +1,15 @@
 import { cloneDeep, isEqual } from 'lodash'
-import type { CanvasStorageData, CanvasElement, CanvasInnerElement, CanvasRootElement, CanvasStyleRule, ElementPosition, MergedStyleRule } from '@/views/Canvas/types'
+import type { CanvasStorageData, CanvasElement, CanvasInnerElement, CanvasRootElement, ParsedCssRule, ElementPosition, MergedStyleRule } from '@/views/Canvas/types'
 import { isParentElement } from '@/views/Canvas/types'
 import { findElementInList, findElementInTree, forEachElementInList } from '@/utils/tree-traversal'
 import { StyleRuleTypeEnum } from '@/constants/style'
 import type { CollabOp, FilterLocalOpsResult, RebaseLocalOpsResult } from '@/api/model/collab'
 import { CollabOpTypeEnum as OpType } from '@/constants/collab'
 
-/** 样式规则定位键（AT_RULE 无独立选择器，以规则文本区分） */
-function styleRuleKey(type: StyleRuleTypeEnum, selector: string, atRuleCssText = ''): string {
-  return type === StyleRuleTypeEnum.AT_RULE ? `${type}|${atRuleCssText}` : `${type}|${selector}`
+/** 样式规则定位键（完整透传规则以规则文本区分，声明规则以选择器区分） */
+function styleRuleKey(type: StyleRuleTypeEnum, selector: string, ruleBlockText = ''): string {
+  const isRuleBlock = [StyleRuleTypeEnum.RAW, StyleRuleTypeEnum.AT_RULE].includes(type)
+  return isRuleBlock ? `${type}|${ruleBlockText}` : `${type}|${selector}`
 }
 
 /** 收集元素树（含根元素）中所有元素的位置映射，根元素的 parentId 为 '' */
@@ -25,14 +26,15 @@ function collectPositions(
 }
 
 /** 样式规则收集 */
-function collectRules (rules: CanvasStyleRule[] = []) {
+function collectRules (rules: ParsedCssRule[] = []) {
   const map = new Map<string, MergedStyleRule>()
   for (const rule of rules) {
-    const key = styleRuleKey(rule.type, rule.selector, rule.atRuleCssText)
+    const ruleBlockText = rule.ruleBlockText
+    const key = styleRuleKey(rule.type, rule.selector, ruleBlockText)
     const entry: MergedStyleRule = map.get(key) ?? {
       type: rule.type,
       selector: rule.selector,
-      atRuleCssText: rule.atRuleCssText,
+      ruleBlockText,
       merged: {}
     }
     Object.assign(entry.merged, rule.style)
@@ -121,18 +123,18 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
   // 样式处理
   const fromRules = collectRules(from.styleRules)
   const toRules = collectRules(to.styleRules)
-  for (const [key, { type, selector, atRuleCssText }] of fromRules) {
+  for (const [key, { type, selector, ruleBlockText }] of fromRules) {
     // 删除整条旧规则
     if (!toRules.has(key)) {
       ops.push({
         type: OpType.STYLE_SET,
         selector,
         ruleType: type,
-        atRuleCssText
+        ruleBlockText
       })
     }
   }
-  for (const [key, { type, selector, atRuleCssText, merged }] of toRules) {
+  for (const [key, { type, selector, ruleBlockText, merged }] of toRules) {
     const old = fromRules.get(key)
     if (!old) {
       // 新增规则
@@ -140,7 +142,7 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
         type: OpType.STYLE_SET,
         selector,
         ruleType: type,
-        atRuleCssText,
+        ruleBlockText,
         style: cloneDeep(merged)
       })
     } else if (!isEqual(old.merged, merged)) {
@@ -149,7 +151,7 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
         type: OpType.STYLE_SET,
         selector,
         ruleType: type,
-        atRuleCssText,
+        ruleBlockText,
         style: diffProps(old.merged, merged) as Record<string, string | null>
       })
     }
@@ -267,10 +269,10 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
       }
       case OpType.STYLE_SET: {
         // 同名规则可能有多条（级联生效），补丁需作用于整条同名规则集
-        const matches: CanvasStyleRule[] = data.styleRules.filter(
+        const matches: ParsedCssRule[] = data.styleRules.filter(
           (r) =>
-            styleRuleKey(r.type, r.selector, r.atRuleCssText) ===
-            styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
+            styleRuleKey(r.type, r.selector, r.ruleBlockText) ===
+            styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
         )
         if (!op.style) {
           // 缺省 style 表示删除整条规则集
@@ -283,7 +285,7 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
           for (const [k, v] of Object.entries(op.style)) {
             if (v !== null) style[k] = v
           }
-          data.styleRules.push({ type: op.ruleType, selector: op.selector, atRuleCssText: op.atRuleCssText, style })
+          data.styleRules.push({ type: op.ruleType, selector: op.selector, ruleBlockText: op.ruleBlockText, style })
           break
         }
         // 按属性合并（null 表示从所有同名规则中删除该属性；新增/修改写入所有含该属性的规则，无则写入最后一条同名规则）
@@ -341,7 +343,7 @@ export function filterLocalOps(
       case OpType.STYLE_SET: {
         // 仅记录整条规则的删除
         if (!op.style) {
-          const key = styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
+          const key = styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
           remoteStyleRemoveKeys.add(key)
         }
         break
@@ -422,7 +424,7 @@ export function filterLocalOps(
           return op
         }
         case OpType.STYLE_SET: {
-          const key = styleRuleKey(op.ruleType, op.selector, op.atRuleCssText)
+          const key = styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
           // 整条规则已被远程删除：本地属性补丁无处安放（重放只能重建残缺规则），丢弃
           if (op.style && remoteStyleRemoveKeys.has(key)) {
             dropped = true

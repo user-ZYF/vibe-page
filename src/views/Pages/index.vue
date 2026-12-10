@@ -21,10 +21,10 @@
 
       <a-spin :spinning="isLoading && !pages.length" :delay="200">
         <div class="pages-grid">
-          <div class="pages-create" @click="openCreateModal">
-            <PlusOutlined class="pages-create-icon" />
-            <span class="pages-create-text">新建画布</span>
-          </div>
+          <CanvasCreateCard
+            :importing="isImportingHtml"
+            @create="openCreateModal"
+            @drop-files="handleDropFiles"></CanvasCreateCard>
           <PageCard
             v-for="page in pages"
             :key="page.id"
@@ -67,12 +67,14 @@
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { message } from 'ant-design-vue';
-import { PlusOutlined, WarningFilled } from '@ant-design/icons-vue';
-import { MeButton, MeInput, MeModal } from '@zyf_dsb/me-ui';
+import { WarningFilled } from '@ant-design/icons-vue';
+import { MeInput, MeModal } from '@zyf_dsb/me-ui';
 import { createPageApi, deletePageApi, listPagesApi, renamePageApi } from '@/api/page';
 import { createEmptyCanvasData } from '@/store/canvas';
+import { createCanvasDataFromHtml, isHtmlFileName, resolveCanvasTitleFromFileName } from '@/utils/html-import';
 import type { PageListItem } from '@/api/model/page';
 import { useAuthStore } from '@/store/auth';
+import CanvasCreateCard from './components/CanvasCreateCard.vue';
 import PageCard from './components/PageCard.vue';
 
 defineOptions({ name: 'PagesPage' });
@@ -95,6 +97,8 @@ const modalInput = ref('');
 const isModalSubmitting = ref(false);
 /** 重命名目标页面 ID，为 null 表示当前是新建模式 */
 const editingPageId = ref<number | null>(null);
+/** HTML 文件导入中 */
+const isImportingHtml = ref(false);
 
 /** 拉取画布列表 */
 async function fetchPages() {
@@ -117,6 +121,43 @@ function openCreateModal() {
   modalTitle.value = '新建画布';
   modalInput.value = '';
   isModalOpen.value = true;
+}
+
+/** 处理拖拽文件，筛选并导入单个 HTML 文件 */
+async function handleDropFiles(files: File[]) {
+  if (isImportingHtml.value) return;
+  const htmlFiles = files.filter((file) => isHtmlFileName(file.name));
+  if (!htmlFiles.length) {
+    message.warning('请拖拽 HTML 文件');
+    return;
+  }
+  if (htmlFiles.length > 1) {
+    message.warning('一次仅支持导入一个 HTML 文件');
+    return;
+  }
+
+  const file = htmlFiles[0];
+  isImportingHtml.value = true;
+  try {
+    let content = '';
+    try {
+      const html = await file.text();
+      content = JSON.stringify(createCanvasDataFromHtml(html));
+    } catch (error) {
+      console.error('[VibePage] HTML 文件解析失败:', error);
+      message.error('HTML 文件解析失败，请检查文件内容');
+      return;
+    }
+
+    const page = await createPageApi({
+      title: resolveCanvasTitleFromFileName(file.name),
+      content,
+    });
+    message.success('已根据 HTML 文件创建画布');
+    router.push(`/canvas/${page.id}`);
+  } finally {
+    isImportingHtml.value = false;
+  }
 }
 
 /** 打开重命名弹窗 */
@@ -269,6 +310,7 @@ onMounted(fetchPages);
     margin-bottom: 24px;
   }
 
+
   &-heading {
     margin: 0;
     display: flex;
@@ -279,6 +321,7 @@ onMounted(fetchPages);
     color: #18181b;
     letter-spacing: -0.01em;
   }
+
 
   &-count {
     padding: 1px 8px;
@@ -304,34 +347,6 @@ onMounted(fetchPages);
     gap: 20px;
   }
 
-  /* 虚线新建卡片：与画布卡片等高 */
-  &-create {
-    min-height: 228px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    border: 1.5px dashed #d4d4d8;
-    border-radius: 10px;
-    color: #a1a1aa;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-
-    &:hover {
-      border-color: #a1a1aa;
-      color: #52525b;
-      background: #f4f4f5;
-    }
-  }
-
-  &-create-icon {
-    font-size: 20px;
-  }
-
-  &-create-text {
-    font-size: 13px;
-  }
 }
 </style>
 

@@ -30,3 +30,8 @@ declare module 'postcss/lib/tokenize' {
   }
   export default function tokenize(input: { css: string; error?: (...args: unknown[]) => unknown }): CssTokenizer
 }
+
+declare module 'postcss/lib/parse' {
+  import type { Root } from 'postcss'
+  export default function parse(css: string): Root
+}

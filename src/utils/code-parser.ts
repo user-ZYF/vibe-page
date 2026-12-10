@@ -47,7 +47,7 @@ import { parseCss } from '@/utils/css-parser'
 import { sanitizeUrl, sanitizeNavigationUrl, sanitizeCssUrl, sanitizeAttributeValue } from '@/utils/sanitize'
 import { generateId } from '@/utils/id'
 import { styleConfigToCss, declarationWins, enumValue } from '@/utils/style-converter'
-import { isParentElement, normalizeChildren, type CanvasStyleRule, type ElementClass } from '@/views/Canvas/types'
+import { isParentElement, normalizeChildren, type CanvasRootElement, type CanvasStorageData, type ParsedCssRule, type ElementClass } from '@/views/Canvas/types'
 
 /** 根元素（body 标签）属性补丁 */
 export interface ParsedRootPatch {
@@ -62,13 +62,35 @@ export interface ParsedCanvasData {
   /** 画布元素列表（根元素的子元素） */
   children: CanvasInnerElement[]
   /** 样式规则有序清单（按用户输入顺序，简单单层 class/id 规则可编辑，其他规则原样透传） */
-  styleRules: CanvasStyleRule[]
+  styleRules: ParsedCssRule[]
   /** 根元素（body 标签）属性补丁；输入未携带 body 标签信息时为 null（根元素保持现状） */
   rootPatch: ParsedRootPatch | null
 }
 
-/** 简单选择器规则查找表：选择器文本（`.foo` 或 `#bar`）→ 同名选择器最后一条规则（rule.style 即合并后的全部声明） */
-type SimpleRuleMap = Map<string, CanvasStyleRule>
+/** 根据代码解析结果创建画布数据（body 标签声明的 id/class 会覆盖当前根元素对应属性） */
+export function createCanvasDataFromParsed(
+  parsed: ParsedCanvasData,
+  currentRoot: CanvasRootElement
+): CanvasStorageData {
+  /** 应用解析结果后的根元素 */
+  const root: CanvasRootElement = {
+    ...currentRoot,
+    children: parsed.children,
+  }
+
+  if (parsed.rootPatch) {
+    root.id = parsed.rootPatch.id
+    root.classes = parsed.rootPatch.classes
+  }
+
+  return {
+    root,
+    styleRules: parsed.styleRules,
+  }
+}
+
+/** 简单选择器规则查找表 */
+type SimpleRuleMap = Map<string, ParsedCssRule>
 
 /** 
  * 将 source 的声明按级联规则归并进 target
@@ -88,7 +110,7 @@ function mergeDeclarationMap(target: Record<string, string>, source: Record<stri
 function dedupeDeclarations(
   selector: string,
   fresh: Record<string, string>,
-  styleRules: CanvasStyleRule[]
+  styleRules: ParsedCssRule[]
 ) {
   for (const prev of styleRules) {
     if (prev.type !== StyleRuleTypeEnum.EDITABLE || prev.selector !== selector || !prev.style) continue
@@ -117,7 +139,7 @@ function sanitizeStyleMap(style: Record<string, string>) {
 function mergeInlineStyleIntoIdRule(
   selector: string,
   inlineStyle: Record<string, string>,
-  styleRules: CanvasStyleRule[],
+  styleRules: ParsedCssRule[],
   ruleMap: SimpleRuleMap
 ) {
   if (Object.keys(inlineStyle).length === 0) return
@@ -126,7 +148,7 @@ function mergeInlineStyleIntoIdRule(
   if (idRule) {
     mergeDeclarationMap(idRule.style, inlineStyle)
   } else {
-    const newRule: CanvasStyleRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...inlineStyle } }
+    const newRule: ParsedCssRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...inlineStyle } }
     styleRules.push(newRule)
     ruleMap.set(selector, newRule)
   }
@@ -200,7 +222,7 @@ function buildBase(parsed: ParsedElement, type: CanvasElementTypeEnum, usedIds: 
 function buildElement(
   parsed: ParsedElement,
   usedIds: Set<string>,
-  styleRules: CanvasStyleRule[],
+  styleRules: ParsedCssRule[],
   ruleMap: SimpleRuleMap
 ): CanvasInnerElement | null {
   // 纯文本节点（无 HTML 标签，不需要 #id 规则）
@@ -378,7 +400,7 @@ function buildElement(
 function buildChildren(
   children: ParsedElement[],
   usedIds: Set<string>,
-  styleRules: CanvasStyleRule[],
+  styleRules: ParsedCssRule[],
   ruleMap: SimpleRuleMap
 ): CanvasInnerElement[] {
   return children
@@ -394,16 +416,12 @@ function collectUsedClasses(elements: CanvasInnerElement[], used: Set<string>) {
   })
 }
 
-/** 是否为简单class/id选择器 */
-function isSimpleSelector(selector: string) {
-  return /^([.#])([_a-zA-Z][_a-zA-Z0-9-]*)$/.test(selector);
-}
 
 /** 解析 body 标签属性为根元素补丁；body 未声明任何属性时返回 null */
 function buildRootPatch(
   body: ParsedElement,
   usedIds: Set<string>,
-  styleRules: CanvasStyleRule[],
+  styleRules: ParsedCssRule[],
   ruleMap: SimpleRuleMap,
   fallbackId?: string
 ): ParsedRootPatch | null {
@@ -425,43 +443,39 @@ function buildRootPatch(
  * @returns 画布元素列表、全局样式规则与根元素属性补丁
  */
 export function parseCodeToCanvas(html: string, css: string, rootId?: string): ParsedCanvasData {
-  // 样式规则清单：按 CSS 输入顺序排列
-  const styleRules: CanvasStyleRule[] = []
-  // 保存选择器的最后一次规则定义，用于解析html时注入元素的行内style声明
+  // 样式规则列表
+  const styleRules: ParsedCssRule[] = []
+  // 选择器的最后一次规则定义，用于解析html时注入元素的行内style声明
   const ruleMap: SimpleRuleMap = new Map()
 
   // 将一段 CSS 文本并入样式规则清单（style 元素内嵌样式与用户输入 CSS 共用同一管线）
   function pushCssRules(cssText: string) {
-    parseCss(cssText).forEach(({ selector, style, atRuleCssText }) => {
-      if (atRuleCssText) {
-        styleRules.push({ type: StyleRuleTypeEnum.AT_RULE, selector: '', style: {}, atRuleCssText: sanitizeCssUrl(atRuleCssText) })
+    parseCss(cssText).forEach(({ type, selector, style, ruleBlockText }) => {
+      if (type !== StyleRuleTypeEnum.EDITABLE) {
+        if (!ruleBlockText) return
+        styleRules.push({ type, selector, style: {}, ruleBlockText: sanitizeCssUrl(ruleBlockText) })
         return;
       }
       // 声明中的 url() 地址经协议校验，防止 javascript:/file: 等危险协议进入画布样式
       sanitizeStyleMap(style)
-      if (isSimpleSelector(selector)) {
-        // 声明覆盖
-        dedupeDeclarations(selector, style, styleRules)
-        const rule: CanvasStyleRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...style } }
-        styleRules.push(rule)
-        ruleMap.set(selector, rule)
-        return
-      }
-      // 保存样式字符串
-      styleRules.push({ type: StyleRuleTypeEnum.RAW, selector, style })
+      // 声明覆盖
+      dedupeDeclarations(selector, style, styleRules)
+      const rule: ParsedCssRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...style } }
+      styleRules.push(rule)
+      ruleMap.set(selector, rule)
     })
   }
 
   // 解析 HTML 并构建元素树（buildElement 会合并行内 style 到最后一条同名 #id 规则，或为新元素创建 #id 规则）
   const { body, children: parsedElements, styleBlocks } = parseHtmlDocument(html)
 
-  // style 元素内嵌样式并入 CSS 输出，排在用户输入 CSS 之前（用户 CSS 位于其下方，级联胜出）
+  // 用户输入 CSS 先并入清单；style 元素内嵌样式排在其后，级联胜出
+  pushCssRules(css)
   styleBlocks.forEach(({ css: blockCss, media }) => {
     // media 属性剔除会破坏 @media 语法结构的字符，防止 CSS 注入逃逸
     const mediaText = media.replace(/[{};]/g, '').trim()
     pushCssRules(mediaText ? `@media ${mediaText} {\n${blockCss}\n}` : blockCss)
   })
-  pushCssRules(css)
   const usedIds = new Set<string>()
   // 按结构约束修剪导入的元素树，剔除非法嵌套（DOMParser 只修解析级问题，内容模型违规如游离 li 会保留）
   const children = normalizeChildren(

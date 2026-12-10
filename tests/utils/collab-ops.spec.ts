@@ -347,11 +347,11 @@ describe('filterLocalOps', () => {
     expect(result.styleRules).toEqual(next.styleRules);
   });
 
-  it('多条 AT_RULE 规则互不干扰（按 atRuleCssText 区分）', () => {
+  it('多条 AT_RULE 规则互不干扰（按 ruleBlockText 区分）', () => {
     const base = makeCanvasData([]);
     base.styleRules = [
-      { type: 3, selector: '', style: {}, atRuleCssText: '@media a { x: 1 }' },
-      { type: 3, selector: '', style: {}, atRuleCssText: '@media b { y: 2 }' },
+      { type: 3, selector: '', style: {}, ruleBlockText: '@media a { x: 1 }' },
+      { type: 3, selector: '', style: {}, ruleBlockText: '@media b { y: 2 }' },
     ] as CanvasStorageData['styleRules'];
     const next = cloneDeep(base);
     next.styleRules!.splice(0, 1);
@@ -359,7 +359,21 @@ describe('filterLocalOps', () => {
     const result = applyOps(base, ops);
     // 只应删除 @media a，@media b 保留
     expect(result.styleRules).toHaveLength(1);
-    expect(result.styleRules![0].atRuleCssText).toBe('@media b { y: 2 }');
+    expect(result.styleRules![0].ruleBlockText).toBe('@media b { y: 2 }');
+  });
+
+  it('同选择器的多条 RAW 完整规则互不干扰（按 ruleBlockText 区分）', () => {
+    const base = makeCanvasData([]);
+    base.styleRules = [
+      { type: StyleRuleTypeEnum.RAW, selector: '.a', style: {}, ruleBlockText: '.a { color: red; }' },
+      { type: StyleRuleTypeEnum.RAW, selector: '.a', style: {}, ruleBlockText: '.a { color: blue; }' },
+    ] as CanvasStorageData['styleRules'];
+    const next = cloneDeep(base);
+    next.styleRules!.splice(0, 1);
+    const ops = deriveOps(base, next)!;
+    const result = applyOps(base, ops);
+    expect(result.styleRules).toHaveLength(1);
+    expect(result.styleRules![0].ruleBlockText).toBe('.a { color: blue; }');
   });
 
   it('端到端：远程删除 + 本地修改同元素，合并后结果正确', () => {

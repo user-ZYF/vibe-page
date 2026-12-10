@@ -1,7 +1,7 @@
 /**
  * StyleConfig ⇄ CSS 样式转换工具
  */
-import type { StyleConfig, BackgroundItem, TextShadowItem, BoxShadowItem, CanvasStyleRule } from '@/views/Canvas/types';
+import type { StyleConfig, BackgroundItem, TextShadowItem, BoxShadowItem, ParsedCssRule } from '@/views/Canvas/types';
 import {
   StyleRuleTypeEnum,
   BackgroundTypeEnum,
@@ -753,7 +753,7 @@ export function declarationWins(fresh: string, old?: string): boolean {
  * @example [{margin:'0'}, {color:'red', margin:'5px'}] → {margin:'5px', color:'red'}
  * @example [{margin:'0 !important'}, {margin:'5px'}] → {margin:'0 !important'}
  */
-export function mergeDeclarations(rules: CanvasStyleRule[]): Record<string, string> {
+export function mergeDeclarations(rules: ParsedCssRule[]): Record<string, string> {
   const style: Record<string, string> = {};
   rules.forEach((rule) => {
     Object.entries(rule.style).forEach(([prop, value]) => {
@@ -785,7 +785,7 @@ function expandDeclaration(prop: string, value: string): Record<string, string> 
  * 从规则集合中删除指定长属性声明（rule.style 契约上只存 longhand，直接按键删除）
  * @returns 被删除的声明中是否存在 !important
  */
-function removeLonghandsFromRules(rules: CanvasStyleRule[], longhands: string[]): boolean {
+function removeLonghandsFromRules(rules: ParsedCssRule[], longhands: string[]): boolean {
   let hadImportant = false;
   rules.forEach((rule) => {
     const style = rule.style;
@@ -805,7 +805,7 @@ function removeLonghandsFromRules(rules: CanvasStyleRule[], longhands: string[])
  * @example prev={color:'red'}，next={color:'blue'} → 含 color 的规则原位更新为 color:'blue'（无则写入最后一条同名规则）
  */
 export function syncStyleConfigToRules(
-  rules: CanvasStyleRule[],
+  rules: ParsedCssRule[],
   selector: string,
   prev: Record<string, string>,
   next: Record<string, string>,

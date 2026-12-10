@@ -1,18 +1,18 @@
 import { type CanvasButtonElement, type CanvasDivElement, type CanvasInnerElement, type CanvasImageElement, type CanvasInputElement, type CanvasLinkElement, type CanvasParagraphElement, type CanvasRadioElement, type CanvasCheckboxElement, type CanvasVideoElement, type CanvasAudioElement, type CanvasTextareaElement, type CanvasLabelElement, type CanvasFormElement, type CanvasSpanElement, type CanvasTextElement, type CanvasUnorderedListElement, type CanvasOrderedListElement, type CanvasListItemElement, type CanvasTableElement, type CanvasTableHeadElement, type CanvasTableBodyElement, type CanvasTableFootElement, type CanvasTableRowElement, type CanvasTableDataElement, type CanvasTableHeaderCellElement, type CanvasTableCaptionElement, type CanvasTableColGroupElement, type CanvasTableColElement, type CanvasHeaderElement, type CanvasFooterElement, type CanvasArticleElement, type CanvasSectionElement, type CanvasAsideElement, type CanvasHeadingElement, type CanvasGeneralElement, type CanvasRootElement, type CanvasInnerElementTypeEnum, type StyleConfig, type ClassListItem, type ClassRef, type CanvasStorageData, isParentElement } from "@/views/Canvas/types";
 import { ButtonTypeEnum, CanvasElementLabelMap, CanvasElementTypeEnum, HeadingLevelEnum, LinkTargetEnum, SiderPanelEnum, FormMethodEnum } from "@/constants/home";
-import { DefaultStyleConfigMap, defaultClassStyleConfig } from "@/constants/style";
+import { DefaultStyleConfigMap, defaultClassStyleConfig, DEFAULT_CANVAS_STYLE_RULES } from "@/constants/style";
 import { defineStore } from "pinia";
 import { cloneDeep, isEqual } from "lodash";
 import { Positioner } from "@/views/Canvas/drag/Positioner";
-import { parseCodeToCanvas } from "@/utils/code-parser";
+import { createCanvasDataFromParsed, parseCodeToCanvas } from "@/utils/code-parser";
 import { cssToStyleConfig, styleConfigToCss, mergeDeclarations, syncStyleConfigToRules, declarationWins } from "@/utils/style-converter";
 import { generateId } from "@/utils/id";
 import { StyleRuleTypeEnum } from "@/constants/style";
 import { GENERAL_FALLBACK_TAG_NAME } from "@/constants/html";
-import type { CanvasStyleRule } from "@/views/Canvas/types";
+import type { ParsedCssRule } from "@/views/Canvas/types";
 import { findElementInTree, findParentIdInTree, forEachElementInTree } from "@/utils/tree-traversal";
 
-/** 空画布数据：默认根元素 + 根元素的 #id 样式规则 */
+/** 空画布数据：默认根元素、基础样式规则与根元素的 #id 样式规则 */
 export function createEmptyCanvasData(): CanvasStorageData {
   const rootId = generateId();
   return {
@@ -24,6 +24,7 @@ export function createEmptyCanvasData(): CanvasStorageData {
       alias: CanvasElementLabelMap[CanvasElementTypeEnum.ROOT],
     },
     styleRules: [
+      ...cloneDeep(DEFAULT_CANVAS_STYLE_RULES),
       {
         type: StyleRuleTypeEnum.EDITABLE,
         selector: `#${rootId}`,
@@ -53,7 +54,7 @@ export const useCanvasStore = defineStore("canvas", {
     /** 插入位置 */
     positioner: new Positioner(),
     /** 样式规则有序清单 */
-    styleRules: empty.styleRules as CanvasStyleRule[],
+    styleRules: empty.styleRules as ParsedCssRule[],
     };
   },
   getters: {
@@ -568,16 +569,11 @@ export const useCanvasStore = defineStore("canvas", {
      */
     applyParsedCode(html: string, css: string): boolean {
       try {
-        const { children, styleRules, rootPatch } = parseCodeToCanvas(html, css, this.root.id);
-        this.root.children = children;
-        this.styleRules = styleRules;
-        // 应用 body 标签声明的根元素属性（id 变更会使 CSS 中同名 #id 规则生效，旧规则因失去引用被清理）
-        if (rootPatch) {
-          this.root.id = rootPatch.id;
-          this.root.classes = rootPatch.classes;
-        }
-        this.selectedElementId = null;
-        this.cleanupUnreferencedStyleRules();
+        /** 解析得到的元素、样式规则和根元素补丁 */
+        const parsedData = parseCodeToCanvas(html, css, this.root.id);
+        /** 应用根元素补丁后的完整画布数据 */
+        const canvasData = createCanvasDataFromParsed(parsedData, this.root);
+        this.loadCanvasData(canvasData);
         return true;
       } catch (error) {
         console.error('[VibePage] 解析代码应用到画布失败:', error);

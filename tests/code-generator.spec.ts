@@ -11,7 +11,7 @@ import type {
   CanvasInnerElement,
   CanvasLinkElement,
   CanvasRootElement,
-  CanvasStyleRule,
+  ParsedCssRule,
   CanvasTextElement,
 } from '@/views/Canvas/types';
 
@@ -134,41 +134,49 @@ describe('generateHtml', () => {
 });
 
 describe('generateCss', () => {
-  it('按声明输出规则（自动补 box-sizing 前缀）', () => {
-    const rules: CanvasStyleRule[] = [
+  it('按声明输出规则', () => {
+    const rules: ParsedCssRule[] = [
       { type: StyleRuleTypeEnum.EDITABLE, selector: '.a', style: { color: 'red' } },
     ];
-    expect(generateCss(rules)).toBe(
-      '* {\n  box-sizing: border-box;\n}\n\nbody {\n  margin-top: 0px;\n  margin-right: 0px;\n  margin-bottom: 0px;\n  margin-left: 0px;\n}\n\n.a {\n  color: red;\n}'
-    );
+    expect(generateCss(rules)).toBe('.a {\n  color: red;\n}');
   });
 
-  it('无 box-sizing 规则时自动补在最前且不带 !important', () => {
+  it('不自动补默认样式规则', () => {
     const css = generateCss([{ type: StyleRuleTypeEnum.EDITABLE, selector: '.a', style: { color: 'red' } }]);
-    /** 生成 CSS 以 * box-sizing 规则开头，随后紧跟 body margin 重置 */
-    expect(css.startsWith('* {\n  box-sizing: border-box;')).toBe(true);
-    expect(css.indexOf('* {\n  box-sizing: border-box;\n}')).toBeLessThan(css.indexOf('body {'));
-    expect(css.indexOf('* {\n  box-sizing: border-box;\n}')).toBeLessThan(css.indexOf('.a {'));
-    expect(css).not.toContain('!important');
+    expect(css).not.toContain('box-sizing: border-box');
+    expect(css).not.toContain('body {');
   });
 
-  it('已有 * box-sizing 声明时不重复添加', () => {
+  it('按传入顺序输出 * 规则', () => {
     const css = generateCss([
-      { type: StyleRuleTypeEnum.EDITABLE, selector: '*', style: { 'box-sizing': 'content-box' } },
+      { type: StyleRuleTypeEnum.RAW, selector: '*', style: {}, ruleBlockText: '* { box-sizing: content-box; }' },
     ]);
-    expect(css).not.toContain('border-box');
-    expect(css).toContain('content-box');
+    expect(css).toBe('* { box-sizing: content-box; }');
   });
 
   it('at-rule 原样透传（仅重写 < 防 </style> 截断）', () => {
     const css = generateCss([
-      { type: StyleRuleTypeEnum.AT_RULE, selector: '', style: {}, atRuleCssText: '@media print { .a { color: red; } }' },
+      { type: StyleRuleTypeEnum.AT_RULE, selector: '', style: {}, ruleBlockText: '@media print { .a { color: red; } }' },
     ]);
     expect(css).toContain('@media print { .a { color: red; } }');
     const withLt = generateCss([
-      { type: StyleRuleTypeEnum.AT_RULE, selector: '', style: {}, atRuleCssText: '@media x { .a { content: "</style>"; } }' },
+      { type: StyleRuleTypeEnum.AT_RULE, selector: '', style: {}, ruleBlockText: '@media x { .a { content: "</style>"; } }' },
     ]);
     expect(withLt).not.toContain('</style>');
+  });
+
+  it('RAW 类型的完整普通规则按原文透传', () => {
+    const css = generateCss([
+      { type: StyleRuleTypeEnum.RAW, selector: '.a', style: {}, ruleBlockText: '.a { color: red; }' },
+    ]);
+    expect(css).toContain('.a { color: red; }');
+  });
+
+  it('EDITABLE 类型忽略误入的 ruleBlockText，仍按 style 输出', () => {
+    const css = generateCss([
+      { type: StyleRuleTypeEnum.EDITABLE, selector: '.a', style: { color: 'red' }, ruleBlockText: '.x { color: blue; }' },
+    ]);
+    expect(css).toBe('.a {\n  color: red;\n}');
   });
 
   it('声明值含规则逃逸字符时整条声明丢弃', () => {

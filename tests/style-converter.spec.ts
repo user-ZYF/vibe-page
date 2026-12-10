@@ -8,7 +8,7 @@ import {
   hasBackgroundContent,
 } from '@/utils/style-converter';
 import { BackgroundTypeEnum, StyleRuleTypeEnum, UnitEnum } from '@/constants/style';
-import type { CanvasStyleRule, StyleConfig } from '@/views/Canvas/types';
+import type { ParsedCssRule, StyleConfig } from '@/views/Canvas/types';
 
 /** 构造空白样式配置 */
 function emptyConfig(): StyleConfig {
@@ -188,7 +188,7 @@ describe('declarationWins', () => {
 
 describe('mergeDeclarations', () => {
   it('按级联合并多条规则声明', () => {
-    const rules: CanvasStyleRule[] = [
+    const rules: ParsedCssRule[] = [
       { type: StyleRuleTypeEnum.EDITABLE, selector: '.a', style: { margin: '0 !important' } },
       { type: StyleRuleTypeEnum.EDITABLE, selector: '.a', style: { margin: '5px', color: 'red' } },
     ];

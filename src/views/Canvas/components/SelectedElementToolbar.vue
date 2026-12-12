@@ -232,7 +232,7 @@ function handleResizeEnd() {
 
   // 拖拽结束，整体更新styleConfig
   const selector = `#${selectedElement.value.id}`;
-  const config = canvasStore.getOrCreateStyleConfig(selector);
+  const config = canvasStore.getStyleConfig(selector);
   config.size.width = String(state.lastWidth);
   config.size.widthUnit = UnitEnum.PX;
   config.size.height = String(state.lastHeight);

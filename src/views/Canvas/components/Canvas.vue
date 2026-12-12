@@ -17,12 +17,12 @@
 </template>
 
 <script lang="ts" setup>
-import { watch, onMounted, inject, ref, computed, nextTick } from "vue";
+import { watch, onMounted, inject, ref, computed } from "vue";
 import { useCanvasStore } from "@/store/canvas";
 import { useCollabStore } from "@/store/collab";
 import { storeToRefs } from "pinia";
 import { useCanvasHistory } from "@/composables/useCanvasHistory";
-import { canvasScroll, type CanvasScrollPosition } from "@/composables/useCanvasScroll";
+
 import { generateCss } from "@/utils/code-generator";
 import MarginPaddingIndicator from "./MarginPaddingIndicator.vue";
 import SelectedElementToolbar from "./SelectedElementToolbar.vue";
@@ -42,15 +42,11 @@ const isPreview = inject(IS_PREVIEW_KEY, ref(false));
 const { debouncedRecord, recordHistory } = useCanvasHistory({
   snapshot: () => ({
     root: root.value,
-    styleRules: styleRules.value,
-    selectedElementId: selectedElementId.value,
-    scrollPosition: { left: canvasScroll.left.value, top: canvasScroll.top.value }
+    styleRules: styleRules.value
   }),
   restore: (state) => {
     root.value = state.root;
     styleRules.value = state.styleRules;
-    selectedElementId.value = state.selectedElementId;
-    restoreCanvasScrollPosition(state.scrollPosition);
   },
   debounceMs: 100
 });
@@ -76,14 +72,6 @@ watch(canvasCss, (css) => {
 
 /** Teleport 目标（Shadow Root，类型断言以兼容 Teleport 的 to prop 类型） */
 const teleportTarget = computed(() => shadowRoot.value as unknown as HTMLElement);
-
-/** 恢复画布滚动位置（等待 DOM 更新后应用，避免内容高度变化导致位置被钳制） */
-function restoreCanvasScrollPosition(position: CanvasScrollPosition) {
-  nextTick(() => {
-    canvasScroll.left.value = position.left;
-    canvasScroll.top.value = position.top;
-  });
-}
   
 /** 监听画布数据变化，自动记录历史快照；协作时重算未确认操作并发送 */
 watch(

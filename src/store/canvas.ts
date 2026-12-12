@@ -86,26 +86,34 @@ export const useCanvasStore = defineStore("canvas", {
     }
   },
   actions: {
-    /** 获取指定选择器（.class 或 #id）的样式配置：同名全部 EDITABLE 规则声明的合并投影；无规则则创建。修改后调用 syncStyleConfig 写回规则 */
-    getOrCreateStyleConfig(selector: string): StyleConfig {
+    /** 获取指定选择器的样式配置 */
+    getStyleConfig(selector: string): StyleConfig {
       const rules = this.styleRules.filter((r) => r.type === StyleRuleTypeEnum.EDITABLE && r.selector === selector);
-      if (rules.length === 0) {
-        const rule = cloneDeep(defaultClassStyleConfig);
+      if (rules.length === 0) return cloneDeep(defaultClassStyleConfig);
+      return cssToStyleConfig(mergeDeclarations(rules));
+    },
+    /** 获取指定选择器（.class 或 #id）的样式配置：无规则则创建。修改后调用 syncStyleConfig 写回规则 */
+    getOrCreateStyleConfig(selector: string): StyleConfig {
+      const config = this.getStyleConfig(selector);
+      if (!this.styleRules.some((r) => r.type === StyleRuleTypeEnum.EDITABLE && r.selector === selector)) {
         this.styleRules.push({
           type: StyleRuleTypeEnum.EDITABLE,
           selector,
-          style: styleConfigToCss(rule, true),
+          style: styleConfigToCss(config, true),
         });
-        return rule;
       }
-      return cssToStyleConfig(mergeDeclarations(rules));
+      return config;
     },
     /** 将编辑对象的修改按属性 diff 写回对应规则集*/
     syncStyle(selector: string, config: StyleConfig) {
       // 投影得到的 styleConfig 不含画布无法处理的声明，转回 css 后即为纯粹的可操作样式声明
-      const prev = styleConfigToCss(this.getOrCreateStyleConfig(selector));
+      const prev = styleConfigToCss(this.getStyleConfig(selector));
       const next = styleConfigToCss(config);
       if (isEqual(prev, next)) return;
+      // 无可编辑规则是新建规则
+      if (!this.styleRules.some((r) => r.type === StyleRuleTypeEnum.EDITABLE && r.selector === selector)) {
+        this.styleRules.push({ type: StyleRuleTypeEnum.EDITABLE, selector, style: {} });
+      }
       syncStyleConfigToRules(this.styleRules, selector, prev, next);
     },
     /** 清理失效样式规则：未被任何元素引用的可编辑规则，复合规则保留 */

@@ -154,7 +154,7 @@ const activeStyleConfig = ref<StyleConfig | null>(null);
 
 /** 切换编辑目标时，从规则派生新的编辑副本 */
 watch(activeSelector, (selector) => {
-  activeStyleConfig.value = selector ? canvasStore.getOrCreateStyleConfig(selector) : null;
+  activeStyleConfig.value = selector ? canvasStore.getStyleConfig(selector) : null;
 }, { immediate: true });
 
 /** 编辑对象任一字段变化时，按属性 diff 写回对应规则 */
@@ -165,7 +165,7 @@ watch(activeStyleConfig, (config) => {
 /** 从样式规则重建当前编辑副本 */
 function rebuildActiveStyleConfig() {
   if (!activeSelector.value) return;
-  const fresh = canvasStore.getOrCreateStyleConfig(activeSelector.value);
+  const fresh = canvasStore.getStyleConfig(activeSelector.value);
   /** 未填内容的背景层不会写入规则，投影回来会丢；按原下标把本地这类层插回去 */
   const merged = [...fresh.visual.backgrounds];
   activeStyleConfig.value?.visual.backgrounds?.forEach((bg, index) => {

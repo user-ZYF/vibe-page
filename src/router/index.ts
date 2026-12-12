@@ -10,9 +10,9 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'Pages',
+      name: 'List',
       meta: { requiresAuth: true },
-      component: () => import('@/views/Pages/index.vue')
+      component: () => import('@/views/List/index.vue')
     },
     {
       path: '/canvas/:id',

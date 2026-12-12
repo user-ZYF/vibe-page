@@ -57,7 +57,7 @@ const emit = defineEmits<{
 }>();
 
 const collabStore = useCollabStore();
-const { members, status, isReady } = storeToRefs(collabStore);
+const { members, status, baseData } = storeToRefs(collabStore);
 
 /** 连接状态文案 */
 const statusText = computed(() => {
@@ -65,8 +65,8 @@ const statusText = computed(() => {
     case CollabStatusEnum.CONNECTED:
       return '协作已连接';
     case CollabStatusEnum.CONNECTING:
-      return isReady.value ? '协作重连中，修改将在重连后同步' : '协作连接中';
-    case CollabStatusEnum.DENIED:
+      return baseData.value !== null ? '协作重连中，修改将在重连后同步' : '协作连接中';
+    case CollabStatusEnum.FAILED:
       return '无法加入协作';
     default:
       return '协作未连接';
@@ -78,7 +78,7 @@ const statusClass = computed(() => {
   switch (status.value) {
     case CollabStatusEnum.CONNECTED:
       return 'is-online';
-    case CollabStatusEnum.DENIED:
+    case CollabStatusEnum.FAILED:
       return 'is-denied';
     default:
       return 'is-connecting';

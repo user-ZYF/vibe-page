@@ -6,18 +6,19 @@ import { StyleRuleTypeEnum } from '@/constants/style'
 import type { CollabOp, FilterLocalOpsResult, RebaseLocalOpsResult } from '@/api/model/collab'
 import { CollabOpTypeEnum as OpType } from '@/constants/collab'
 
-/** 样式规则定位键（完整透传规则以规则文本区分，声明规则以选择器区分） */
+/** 样式规则定位键 */
 function styleRuleKey(type: StyleRuleTypeEnum, selector: string, ruleBlockText = ''): string {
   const isRuleBlock = [StyleRuleTypeEnum.RAW, StyleRuleTypeEnum.AT_RULE].includes(type)
   return isRuleBlock ? `${type}|${ruleBlockText}` : `${type}|${selector}`
 }
 
-/** 收集元素树（含根元素）中所有元素的位置映射，根元素的 parentId 为 '' */
+/** 收集元素信息 */
 function collectPositions(
   el: CanvasElement,
   parentId = '',
   map = new Map<string, ElementPosition>()
 ) {
+  // id: 元素+父元素id
   map.set(el.id, { el, parentId })
   if (isParentElement(el)) {
     for (const child of el.children) collectPositions(child, el.id, map)
@@ -25,7 +26,7 @@ function collectPositions(
   return map
 }
 
-/** 样式规则收集 */
+/** 收集样式规则 */
 function collectRules (rules: ParsedCssRule[] = []) {
   const map = new Map<string, MergedStyleRule>()
   for (const rule of rules) {
@@ -43,36 +44,25 @@ function collectRules (rules: ParsedCssRule[] = []) {
   return map
 }
 
-/** 序列中某元素的前驱 id（无则为 null） */
+/** 获取前驱元素id */
 function prevOf(seq: string[], id: string): string | null {
   const index = seq.indexOf(id)
   return index > 0 ? seq[index - 1] : null
 }
 
-/** 将元素插入到 targetId 之前（targetId 为空或不在列表中则追加） */
-function insertBefore(
-  list: CanvasInnerElement[],
-  targetId: string | null,
-  el: CanvasInnerElement
-): void {
-  const index = targetId ? list.findIndex((item) => item.id === targetId) : -1
-  list.splice(index >= 0 ? index : list.length, 0, el)
-}
-
 /** 元素的结构字段 */
 const STRUCT_KEYS = new Set(['id', 'type', 'children'])
 
-/** 两个对象的属性浅 diff（被删除的属性以 null 表示） */
+/** 对比两个对象，得到两者中不同的字段 */
 function diffProps<T extends object>(from: T, to: T, exclude?: Set<string>): Record<string, unknown> {
   const props: Record<string, unknown> = {}
   const keys = new Set([...Object.keys(from), ...Object.keys(to)])
   for (const key of keys) {
     if (exclude?.has(key)) continue
-    const prop = key as keyof T
-    const next = to[prop]
-    const prev = from[prop]
+    const next = to[key as keyof T]
+    const prev = from[key as keyof T]
     if (next === undefined && prev !== undefined) {
-      // 因为 undefined 在序列化时会丢失
+      // 被删除的属性以 null 表示，因为 undefined 在序列化时会丢失
       props[key] = null
     } else if (!isEqual(next, prev)) {
       props[key] = next
@@ -81,14 +71,15 @@ function diffProps<T extends object>(from: T, to: T, exclude?: Set<string>): Rec
   return props
 }
 
-/** 取目标父级的 children 列表 */
+/** 得到parentd的children */
 function resolveChildren(data: CanvasStorageData, parentId: string): CanvasInnerElement[] | null {
   const parent = findElementInTree(data.root, parentId)
   return parent && isParentElement(parent) ? parent.children : null
 }
 
-/** 摘除元素（根元素不可摘除） */
+/** 摘除元素 */
 function detachElement(data: CanvasStorageData, id: string): CanvasInnerElement | null {
+  // 根元素不可摘
   if (id === data.root.id) return null
   const walk = (list: CanvasInnerElement[]): CanvasInnerElement | null => {
     const index = list.findIndex((el) => el.id === id)
@@ -104,11 +95,30 @@ function detachElement(data: CanvasStorageData, id: string): CanvasInnerElement 
   return walk(data.root.children)
 }
 
-/** 收集元素及其子孙的全部 id */
+/** 收集树中所有节点的id */
 function collectSubtreeIds(el: CanvasElement, ids = new Set<string>()): Set<string> {
   ids.add(el.id)
   if (isParentElement(el)) forEachElementInList(el.children, (child) => ids.add(child.id))
   return ids
+}
+
+/**
+ * 从操作列表中剔除已发送操作
+ * @param ops 完整操作列表
+ * @param sentOps 已发送的操作列表
+ * @returns 剔除后的操作列表
+ */
+export function excludeSentOps(
+  ops: CollabOp[],
+  sentOps: CollabOp[]
+): CollabOp[] {
+  const sent = [...sentOps]
+  return ops.filter((op) => {
+    const index = sent.findIndex((item) => isEqual(item, op))
+    if (index < 0) return true
+    sent.splice(index, 1)
+    return false
+  })
 }
 
 /**
@@ -117,7 +127,10 @@ function collectSubtreeIds(el: CanvasElement, ids = new Set<string>()): Set<stri
  * @param to 当前画布数据
  * @returns 操作列表
  */
-export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): CollabOp[] | null {
+export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): CollabOp[] {
+  // 删除类ops
+  const removeOps: CollabOp[] = []
+  // 非删除类ops
   const ops: CollabOp[] = []
   
   // 样式处理
@@ -131,6 +144,7 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
         selector,
         ruleType: type,
         ruleBlockText
+        // 不设置style就表示删除规则
       })
     }
   }
@@ -157,32 +171,51 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
     }
   }
 
-  // 移动&修改
+  // 节点移动&修改（根元素父节点使用空串）
   const oldMap = collectPositions(from.root)
   const newMap = collectPositions(to.root)
+  // 同父级下位置发生变化的元素 id（由 walk 记录；跨父级的位置变化直接由 parentId 比对得出）
+  const movedIds = new Set<string>()
+
+  /** 元素的旧位置是否已失效：不在新树中（被删），或父级/同父位置发生了变化（移动、拖入新容器） */
+  const positionLost = (id: string): boolean => {
+    const pos = newMap.get(id)
+    return !pos || pos.parentId !== oldMap.get(id)!.parentId || movedIds.has(id)
+  }
+
+  /** 节点是否随祖先元素一起被删掉 */
+  const diesWithAncestor = (id: string): boolean => {
+    let pid = oldMap.get(id)?.parentId ?? ''
+    while (pid) {
+      if (positionLost(pid)) return true
+      pid = oldMap.get(pid)?.parentId ?? ''
+    }
+    return false
+  }
 
   const walk = (list: CanvasElement[], parentId: string) => {
     const oldParentEl = oldMap.get(parentId)?.el
-    const oldSiblings: CanvasInnerElement[] =
+    const oldChildren: CanvasInnerElement[] =
       oldParentEl && isParentElement(oldParentEl) ? oldParentEl.children : []
     // 新列表中与旧列表同父元素的childId序列
     const newSeq = list.filter((el) => oldMap.get(el.id)?.parentId === parentId).map((el) => el.id)
     // 旧列表中与新列表同父元素的childId序列
-    const oldSeq = oldSiblings
+    const oldSeq = oldChildren
       .filter((el) => newMap.get(el.id)?.parentId === parentId)
       .map((el) => el.id)
 
-    list.forEach((el, i) => {
-      const beforeId = list[i + 1]?.id ?? null
+    list.forEach((el, index) => {
       const old = oldMap.get(el.id)
       if (!old) {
-        // 新增：整棵子树随 add 操作发出，不再递归
-        ops.push({ type: OpType.ADD, parentId, beforeId, element: cloneDeep(el) })
+        // 新增以该元素为根的子树
+        ops.push({ type: OpType.ADD, parentId, index, element: cloneDeep(el) })
         return
       }
-      const moved = old.parentId !== parentId || prevOf(newSeq, el.id) !== prevOf(oldSeq, el.id)
-      if (moved) {
-        ops.push({ type: OpType.MOVE, id: el.id, parentId, beforeId })
+      if (old.parentId !== parentId || prevOf(newSeq, el.id) !== prevOf(oldSeq, el.id)) {
+        // 位置变化：旧位置由删除阶段统一摘除，这里只按新位置重新添加整棵子树
+        movedIds.add(el.id)
+        ops.push({ type: OpType.ADD, parentId, index, element: cloneDeep(el) })
+        return
       }
       const props = diffProps(old.el, el, STRUCT_KEYS)
       if (Object.keys(props).length) {
@@ -194,27 +227,15 @@ export function deriveOps(from: CanvasStorageData, to: CanvasStorageData): Colla
   // 根元素 parentId 以空字符串标识
   walk([to.root], '')
 
-  // 删除
-  for (const [id, pos] of oldMap) {
-    if (newMap.has(id)) {
-      continue
-    }
-    // 只推最外层被删元素的 remove，子孙随祖先一并删除不重复发
-    let ancestorRemoved = false
-    let pid = pos.parentId
-    while (pid) {
-      if (!newMap.has(pid)) {
-        ancestorRemoved = true
-        break
-      }
-      pid = oldMap.get(pid)?.parentId ?? ''
-    }
-    if (!ancestorRemoved) {
-      ops.push({ type: OpType.REMOVE, id })
-    }
+  // 节点删除
+  for (const [id] of oldMap) {
+    // 节点位置变化或节点消失都视为删除
+    if (!positionLost(id) || diesWithAncestor(id)) continue
+    removeOps.push({ type: OpType.REMOVE, id })
   }
 
-  return ops.length ? ops : null
+  // 应用是应该先应用删除操作，后续新增操作使用到的index才是正确的下标
+  return [...removeOps, ...ops]
 }
 
 /**
@@ -235,47 +256,40 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
           break
         }
         const list = resolveChildren(data, op.parentId)
+        // 父元素不存在或父元素不是容器元素或画布中已存在相同id的元素，直接跳过
         if (!list || findElementInTree(data.root, op.element.id)) break
-        insertBefore(list, op.beforeId, cloneDeep(op.element) as CanvasInnerElement)
+        // index 基于删除全部应用后的目标位置，越界自动落末尾
+        list.splice(Math.min(op.index, list.length), 0, cloneDeep(op.element) as CanvasInnerElement)
         break
       }
       case OpType.REMOVE: {
         detachElement(data, op.id)
         break
       }
-      case OpType.MOVE: {
-        // 先解析目标父级：不存在则整个操作失效，不摘除元素
-        const list = resolveChildren(data, op.parentId)
-        if (!list) break
-        const el = detachElement(data, op.id)
-        if (!el) break
-        insertBefore(list, op.beforeId, el)
-        break
-      }
       case OpType.UPDATE: {
         const el = findElementInTree(data.root, op.id)
         if (!el) break
+        const props = el as unknown as Record<string, unknown>
         for (const [key, value] of Object.entries(op.props)) {
-          // 结构字段不可更新（id 变更按 删除+新增 语义处理）
+          // 跳过不可更新字段
           if (STRUCT_KEYS.has(key)) continue
-          const prop = key as keyof CanvasInnerElement
           if (value === null) {
-            delete el[prop]
+            delete props[key]
           } else {
-            el[prop] = value as never
+            props[key] = value
           }
         }
         break
       }
       case OpType.STYLE_SET: {
-        // 同名规则可能有多条（级联生效），补丁需作用于整条同名规则集
+        // 收集所有key匹配的规则
         const matches: ParsedCssRule[] = data.styleRules.filter(
           (r) =>
             styleRuleKey(r.type, r.selector, r.ruleBlockText) ===
             styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
         )
         if (!op.style) {
-          // 缺省 style 表示删除整条规则集
+          // style缺省时删除整条规则
           data.styleRules = data.styleRules.filter((r) => !matches.includes(r))
           break
         }
@@ -288,17 +302,21 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
           data.styleRules.push({ type: op.ruleType, selector: op.selector, ruleBlockText: op.ruleBlockText, style })
           break
         }
-        // 按属性合并（null 表示从所有同名规则中删除该属性；新增/修改写入所有含该属性的规则，无则写入最后一条同名规则）
+        // 更新样式声明
         const lastRule = matches[matches.length - 1]
         for (const [k, v] of Object.entries(op.style)) {
           if (v === null) {
+            // value为null时，删除所有样式声明
             matches.forEach((r) => delete r.style[k])
             continue
           }
+          // 所有包含k声明的规则
           const holders = matches.filter((r) => r.style[k] !== undefined)
           if (holders.length > 0) {
+            // 更新全部声明
             holders.forEach((r) => { r.style[k] = v })
           } else {
+            // 没有匹配的规则就在最后一个规则中加入
             lastRule.style[k] = v
           }
         }
@@ -310,7 +328,7 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
 }
 
 /**
- * 本地操作对远程操作做 transform
+ * 过滤本地的冲突操作
  * @param localOps 本地未确认操作
  * @param remoteOps 远程操作
  * @param localBaseData 本地基准数据（用于解析远程删除元素的子孙 id）
@@ -323,8 +341,8 @@ export function filterLocalOps(
   localBaseData: CanvasStorageData,
   remoteBaseData: CanvasStorageData
 ): FilterLocalOpsResult {
-  const removedIds = new Set<string>()
-  const remoteMoveIds = new Set<string>()
+  const remoteRemovedIds = new Set<string>()
+  const remoteAddedIds = new Set<string>()
   const remoteStyleRemoveKeys = new Set<string>()
 
   for (const op of remoteOps) {
@@ -332,12 +350,11 @@ export function filterLocalOps(
       case OpType.REMOVE: {
         // 收集被删元素的整棵子树 id（含根元素本身）
         const el = findElementInTree(localBaseData.root, op.id)
-        if (el) collectSubtreeIds(el, removedIds)
-        removedIds.add(op.id)
+        if (el) collectSubtreeIds(el, remoteRemovedIds)
         break
       }
-      case OpType.MOVE: {
-        remoteMoveIds.add(op.id)
+      case OpType.ADD: {
+        collectSubtreeIds(op.element, remoteAddedIds)
         break
       }
       case OpType.STYLE_SET: {
@@ -348,13 +365,27 @@ export function filterLocalOps(
         }
         break
       }
-      default:
-        break
     }
   }
 
-  /** 远程后画布全部元素 id */
+  // 真正消失的远程元素
+  const realRemovedIds = new Set([...remoteRemovedIds].filter((id) => !remoteAddedIds.has(id)))
+
+  // 远程画布全部元素 id
   const remoteBaseIds = collectSubtreeIds(remoteBaseData.root)
+  // 本地基准画布全部元素 id
+  const localBaseIds = collectSubtreeIds(localBaseData.root)
+  // 本地被删除的元素
+  const localRemovedIds = new Set(
+    localOps.filter((o) => o.type === OpType.REMOVE).map((o) => o.id)
+  )
+  // 本地的被移动元素
+  const localMovedIds = new Set(
+    localOps
+      .filter((o) => o.type === OpType.ADD)
+      .map((o) => o.element.id)
+      .filter((id) => localRemovedIds.has(id))
+  )
 
   // 是否有本地操作被丢弃
   let dropped = false
@@ -362,13 +393,24 @@ export function filterLocalOps(
     .map((op): CollabOp | null => {
       switch (op.type) {
         case OpType.ADD: {
-          // 目标父级已被远程删除：新增无处安放，丢弃
-          if (removedIds.has(op.parentId)) {
+          // 新增元素被远程删除
+          if (remoteRemovedIds.has(op.element.id)) {
             dropped = true
             return null
           }
-          // 新增元素中不允许出现与画布重复id的元素（parentId 为空为整根替换，无需校验）
-          if (op.parentId !== '') {
+          // 目标父级被远程删除
+          if (realRemovedIds.has(op.parentId)) {
+            dropped = true
+            return null
+          }
+          // 远程把目标父级挪进了该元素的子树，会形成循环嵌套
+          const remoteEl = findElementInTree(remoteBaseData.root, op.element.id)
+          if ((remoteEl && isParentElement(remoteEl) && findElementInList(remoteEl.children, op.parentId))) {
+            dropped = true
+            return null
+          }
+          // 新元素代表的子树中不允许出现与当前画布已有元素相同的id
+          if (op.parentId !== '' && !localBaseIds.has(op.element.id)) {
             const subTreeIds = collectSubtreeIds(op.element)
             let hasDuplicate = false
             for (const id of subTreeIds) {
@@ -382,55 +424,36 @@ export function filterLocalOps(
               return null
             }
           }
-          // 插入锚点已被远程删除：锚点失效，退化为追加到末尾
-          if (op.beforeId && removedIds.has(op.beforeId)) {
-            return { ...op, beforeId: null }
-          }
           return op
         }
         case OpType.REMOVE: {
-          // 目标已被远程删除：重复删除无意义，丢弃
-          if (removedIds.has(op.id)) {
+          // 目标已被远程删除
+          if (realRemovedIds.has(op.id)) {
             dropped = true
             return null
           }
-          return op
-        }
-        case OpType.MOVE: {
-          // 目标/目标父级已被远程删除，或同一元素都被移动：本地 move 丢弃
-          if (removedIds.has(op.id) || removedIds.has(op.parentId) || remoteMoveIds.has(op.id)) {
+          // 移动本质就是删除+新增，如果新增操作已存在冲突，则配对的删除也不应该保留
+          if (localMovedIds.has(op.id) && remoteRemovedIds.has(op.id)) {
             dropped = true
             return null
-          }
-          // 远程未移动该元素、但把目标父级挪进了它的子树（或父级即自身）：移动会形成循环嵌套，丢弃
-          const movedEl = findElementInTree(remoteBaseData.root, op.id)
-          if (op.parentId === op.id || (movedEl && isParentElement(movedEl) && findElementInList(movedEl.children, op.parentId))) {
-            dropped = true
-            return null
-          }
-          // 插入锚点已被远程删除：锚点失效，退化为追加到末尾
-          if (op.beforeId && removedIds.has(op.beforeId)) {
-            return { ...op, beforeId: null }
           }
           return op
         }
         case OpType.UPDATE: {
-          // 目标已被远程删除：整个 update 丢弃
-          if (removedIds.has(op.id)) {
+          // 目标已被远程删除
+          if (realRemovedIds.has(op.id)) {
             dropped = true
             return null
           }
-          // 同名字段被远程更新不裁剪：本地修改重放到远程结果之上并重发，后到者覆盖（LWW）
           return op
         }
         case OpType.STYLE_SET: {
           const key = styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
-          // 整条规则已被远程删除：本地属性补丁无处安放（重放只能重建残缺规则），丢弃
+          // 整条规则已被远程删除
           if (op.style && remoteStyleRemoveKeys.has(key)) {
             dropped = true
             return null
           }
-          // 同名属性被远程更新不裁剪：本地补丁重放后覆盖远程值（LWW）；本地删除整条规则同样保留，重放后规则整体移除
           return op
         }
         default:
@@ -439,46 +462,42 @@ export function filterLocalOps(
     })
     .filter((op): op is CollabOp => op !== null)
 
-  return { ops, dropped }
-}
-
-/**
- * 从操作列表中剔除与已发送操作相同的项（每条已发送操作至多消费一次匹配）
- * @param ops 待去重的操作列表
- * @param sentOps 已发送的操作列表
- * @returns 剔除后的操作列表
- */
-export function excludeSentOps(
-  ops: CollabOp[],
-  sentOps: CollabOp[]
-): CollabOp[] {
-  const sent = [...sentOps]
-  return ops.filter((op) => {
-    const index = sent.findIndex((item) => isEqual(item, op))
-    if (index < 0) return true
-    sent.splice(index, 1)
-    return false
+  // 本地移动的add部分被丢弃时，配对的remove也要丢弃，否则元素会被误删
+  const keptAddIds = new Set(
+    ops.filter((o) => o.type === OpType.ADD).map((o) => o.element.id)
+  )
+  const result = ops.filter((op) => {
+    if (op.type === OpType.REMOVE && localMovedIds.has(op.id) && !keptAddIds.has(op.id)) {
+      dropped = true
+      return false
+    }
+    return true
   })
+
+  return { ops: result, dropped }
 }
 
 /**
- * 将本地画布相对旧基准的修改重放到新的远程基准上
- * @param localBaseData 本地断线前的服务端确认基准
- * @param localCanvasData 当前本地画布数据
- * @param remoteBaseData 重连后服务端下发的最新画布数据
- * @param sentLocalOps 断线前已发送但未确认的操作（可能已被服务端应用，仅从远程增量中去重）
- * @returns 合并后的画布、仍需提交的操作及是否有本地修改被裁剪
+ * 本地画布变基到远程画布上
+ * @param localBaseData 本地重连前的基准
+ * @param localCanvasData 本地当前画布
+ * @param remoteBaseData 重连后服务端下发的基准画布
+ * @param sentLocalOps 断线前已发送但未确认的操作
  */
 export function rebaseLocalOps(
   localBaseData: CanvasStorageData,
   localCanvasData: CanvasStorageData,
   remoteBaseData: CanvasStorageData,
-  sentLocalOps: CollabOp[] | null = null
+  sentLocalOps: CollabOp[] = []
 ): RebaseLocalOpsResult {
-  const localOps = deriveOps(localBaseData, localCanvasData) ?? []
-  // 已发送未确认的操作可能已被服务端应用（ACK 因断线丢失）：从远程增量中去重，避免误判为远程冲突
-  const remoteOps = excludeSentOps(deriveOps(localBaseData, remoteBaseData) ?? [], sentLocalOps ?? [])
-  const { ops, dropped } = filterLocalOps(localOps, remoteOps, localBaseData, remoteBaseData)
+  // 本地最新状态-本地基准=本地操作列表
+  const localOps = deriveOps(localBaseData, localCanvasData)
+  // 远程基准-本地基准=（断线期间的）远程操作列表
+  const remoteOps = deriveOps(localBaseData, remoteBaseData);
+  // 远程基准-本地已发送但未确认的操作=纯粹的远程操作列表
+  const remainRemoteOps = excludeSentOps(remoteOps, sentLocalOps);
+  // 过滤掉本地操作中和远程操作相冲突的部分
+  const { ops, dropped } = filterLocalOps(localOps, remainRemoteOps, localBaseData, remoteBaseData);
   const canvasData = ops.length ? applyOps(remoteBaseData, ops) : cloneDeep(remoteBaseData)
   return { canvasData, ops: deriveOps(remoteBaseData, canvasData), dropped }
 }

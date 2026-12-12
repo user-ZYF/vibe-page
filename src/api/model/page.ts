@@ -65,9 +65,19 @@ export interface PageCreateBody {
 }
 
 /**
- * 画布操作（删除/分享）参数
+ * 画布操作（删除/分享状态/关闭分享）参数
  */
 export interface PageDetailParams {
+  /**
+   * 页面 ID
+   */
+  id: number;
+}
+
+/**
+ * 开启协作分享请求
+ */
+export interface PageShareBody {
   /**
    * 页面 ID
    */

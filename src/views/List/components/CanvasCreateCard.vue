@@ -2,7 +2,7 @@
 <template>
   <div class="pages-create-shell">
     <me-tooltip
-      content="拖拽 HTML 文件到此处创建画布"
+      content="支持拖拽 HTML 文件到此处创建画布"
       placement="top"
       effect="light"
       popper-class="comp-create-card-tooltip">

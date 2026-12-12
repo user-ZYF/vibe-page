@@ -25,9 +25,9 @@ function ids(data: CanvasStorageData): string[] {
 }
 
 describe('deriveOps', () => {
-  it('无差异时返回 null', () => {
+  it('无差异时返回空数组', () => {
     const base = makeCanvasData([el('a')]);
-    expect(deriveOps(base, cloneDeep(base))).toBeNull();
+    expect(deriveOps(base, cloneDeep(base))).toHaveLength(0);
   });
 
   it('新增元素产生 add 操作', () => {
@@ -36,7 +36,7 @@ describe('deriveOps', () => {
     const ops = deriveOps(base, next)!;
     expect(ops).toHaveLength(1);
     expect(ops[0].type).toBe(OpType.ADD);
-    expect((ops[0] as { beforeId: string | null }).beforeId).toBeNull();
+    expect((ops[0] as { index: number }).index).toBe(1);
   });
 
   it('属性变化产生 update 操作', () => {
@@ -54,11 +54,16 @@ describe('deriveOps', () => {
     expect(ops.filter((o) => o.type === OpType.REMOVE)).toHaveLength(1);
   });
 
-  it('位置变化产生 move 操作', () => {
+  it('位置变化产生 remove+add 操作对', () => {
     const base = makeCanvasData([el('a'), el('b'), el('c')]);
     const next = makeCanvasData([el('a'), el('c'), el('b')]);
     const ops = deriveOps(base, next)!;
-    expect(ops.some((o) => o.type === OpType.MOVE && (o as { id: string }).id === 'b')).toBe(true);
+    expect(ops).toEqual([
+      { type: OpType.REMOVE, id: 'b' },
+      { type: OpType.REMOVE, id: 'c' },
+      { type: OpType.ADD, parentId: 'root', index: 1, element: next.root.children[1] },
+      { type: OpType.ADD, parentId: 'root', index: 2, element: next.root.children[2] },
+    ]);
   });
 
   it('根元素 id 变更按 删除+新增 语义产生 add/remove 操作', () => {
@@ -67,8 +72,8 @@ describe('deriveOps', () => {
     next.root.id = 'root-new';
     const ops = deriveOps(base, next)!;
     expect(ops).toEqual([
-      { type: OpType.ADD, parentId: '', beforeId: null, element: next.root },
       { type: OpType.REMOVE, id: 'root' },
+      { type: OpType.ADD, parentId: '', index: 0, element: next.root },
     ]);
   });
 });
@@ -86,7 +91,6 @@ describe('applyOps', () => {
     const ops: CollabOp[] = [
       { type: OpType.REMOVE, id: 'ghost' },
       { type: OpType.UPDATE, id: 'ghost', props: { text: 'x' } },
-      { type: OpType.MOVE, id: 'ghost', parentId: 'root', beforeId: null },
     ];
     expect(applyOps(base, ops)).toEqual(base);
   });
@@ -151,19 +155,31 @@ describe('filterLocalOps', () => {
     expect(merged.root.children[0]).toMatchObject({ text: 'local', alias: 'mine' });
   });
 
-  it('同元素移动冲突：本地 move 丢弃', () => {
+  it('同元素移动冲突：本地移动（remove+add 对）丢弃', () => {
     const base = makeCanvasData([el('a'), el('b')]);
-    const localOps: CollabOp[] = [{ type: OpType.MOVE, id: 'a', parentId: 'root', beforeId: null }];
-    const remoteOps: CollabOp[] = [{ type: OpType.MOVE, id: 'a', parentId: 'root', beforeId: 'b' }];
+    const localOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'a' },
+      { type: OpType.ADD, parentId: 'root', index: 1, element: el('a') },
+    ];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'a' },
+      { type: OpType.ADD, parentId: 'root', index: 0, element: el('a') },
+    ];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
     expect(ops).toHaveLength(0);
     expect(dropped).toBe(true);
   });
 
-  it('远程将目标父级移入被移元素的深层子树：本地 move 丢弃（防循环引用）', () => {
+  it('远程将目标父级移入被移元素的深层子树：本地移动丢弃（防循环引用）', () => {
     const base = makeCanvasData([el('x', { children: [el('a', { children: [el('c')] })] }), el('p'), el('b')]);
-    const localOps: CollabOp[] = [{ type: OpType.MOVE, id: 'x', parentId: 'p', beforeId: null }];
-    const remoteOps: CollabOp[] = [{ type: OpType.MOVE, id: 'p', parentId: 'c', beforeId: null }];
+    const localOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'x' },
+      { type: OpType.ADD, parentId: 'p', index: 0, element: el('x') },
+    ];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'p' },
+      { type: OpType.ADD, parentId: 'c', index: 0, element: el('p') },
+    ];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
     expect(ops).toHaveLength(0);
     expect(dropped).toBe(true);
@@ -175,11 +191,14 @@ describe('filterLocalOps', () => {
       {
         type: OpType.ADD,
         parentId: 'p',
-        beforeId: null,
+        index: 0,
         element: el('w', { children: [el('e')] }) as unknown as CollabAddOp['element'],
       },
     ];
-    const remoteOps: CollabOp[] = [{ type: OpType.MOVE, id: 'p', parentId: 'e', beforeId: null }];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'p' },
+      { type: OpType.ADD, parentId: 'e', index: 0, element: el('p') },
+    ];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
     expect(ops).toHaveLength(0);
     expect(dropped).toBe(true);
@@ -192,7 +211,7 @@ describe('filterLocalOps', () => {
       {
         type: OpType.ADD,
         parentId: 'b',
-        beforeId: null,
+        index: 0,
         element: el('n') as unknown as CollabAddOp['element'],
       },
     ];
@@ -202,10 +221,16 @@ describe('filterLocalOps', () => {
     expect(dropped).toBe(true);
   });
 
-  it('远程移动目标父级到无关位置：本地 move 保留', () => {
+  it('远程移动目标父级到无关位置：本地移动保留', () => {
     const base = makeCanvasData([el('x', { children: [el('a')] }), el('p'), el('b')]);
-    const localOps: CollabOp[] = [{ type: OpType.MOVE, id: 'x', parentId: 'p', beforeId: null }];
-    const remoteOps: CollabOp[] = [{ type: OpType.MOVE, id: 'p', parentId: 'b', beforeId: null }];
+    const localOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'x' },
+      { type: OpType.ADD, parentId: 'p', index: 0, element: el('x', { children: [el('a')] }) },
+    ];
+    const remoteOps: CollabOp[] = [
+      { type: OpType.REMOVE, id: 'p' },
+      { type: OpType.ADD, parentId: 'b', index: 0, element: el('p') },
+    ];
     const { ops, dropped } = filterLocalOps(localOps, remoteOps, base, applyOps(base, remoteOps));
     expect(ops).toEqual(localOps);
     expect(dropped).toBe(false);
@@ -436,7 +461,7 @@ describe('rebaseLocalOps', () => {
     const result = rebaseLocalOps(base, local, remote, sent);
 
     expect(result.canvasData).toEqual(remote);
-    expect(result.ops).toBeNull();
+    expect(result.ops).toHaveLength(0);
     expect(result.dropped).toBe(false);
   });
 
@@ -475,7 +500,7 @@ describe('rebaseLocalOps', () => {
     const result = rebaseLocalOps(base, local, remote);
 
     expect(result.canvasData).toEqual(remote);
-    expect(result.ops).toBeNull();
+    expect(result.ops).toHaveLength(0);
     expect(result.dropped).toBe(true);
   });
 

@@ -30,12 +30,10 @@ export enum CollabOpTypeEnum {
   ADD = 1,
   /** 删除元素（含子树） */
   REMOVE = 2,
-  /** 移动元素 */
-  MOVE = 3,
   /** 更新元素属性 */
-  UPDATE = 4,
+  UPDATE = 3,
   /** 样式规则设置 */
-  STYLE_SET = 5,
+  STYLE_SET = 4,
 }
 
 /** 协作 WebSocket 关闭码（自定义 4000+，与服务端约定） */
@@ -60,6 +58,6 @@ export enum CollabStatusEnum {
   CONNECTING = 1,
   /** 已连接 */
   CONNECTED = 2,
-  /** 被服务端拒绝加入（如房间已满） */
-  DENIED = 3,
+  /** 连接失败（具体原因见 CollabCloseCodeEnum） */
+  FAILED = 3,
 }

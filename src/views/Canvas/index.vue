@@ -188,7 +188,7 @@ provide(IS_PREVIEW_KEY, isPreview);
 
 onMounted(() => {
   document.addEventListener('keydown', handleKeydown);
-  /** 加入协作房间：画布数据与页面元信息均由服务端 init 消息下发 */
+  /** 加入协作房间 */
   collabStore.join(pageId, shareToken);
 });
 

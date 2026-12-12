@@ -350,7 +350,7 @@ export interface MergedStyleRule {
   selector: string;
   /** 完整规则文本 */
   ruleBlockText?: string;
-  /** 同名规则按级联合并后的声明（后面的规则覆盖前面同名属性） */
+  /** 合并后的样式声明对象（后者覆盖前者） */
   merged: Record<string, string>;
 }
 

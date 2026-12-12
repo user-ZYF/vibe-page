@@ -1,6 +1,6 @@
 import request from '@/utils/request';
 
-import type { PageCreateBody, PageDetailParams, PageListItem, PageRenameBody, PageInfo, PageShareInfo } from './model/page';
+import type { PageCreateBody, PageDetailParams, PageListItem, PageRenameBody, PageInfo, PageShareBody, PageShareInfo } from './model/page';
 
 const Api = {
   /** 我的画布 */
@@ -35,11 +35,11 @@ export const getShareStatusApi = (params: PageDetailParams) => {
 };
 
 /** 开启协作分享，返回分享令牌 */
-export const enableShareApi = (data: PageDetailParams) => {
+export const enableShareApi = (data: PageShareBody) => {
   return request.post<PageShareInfo>({ url: Api.PageShare, data });
 };
 
 /** 关闭协作分享 */
-export const disableShareApi = (data: PageDetailParams) => {
-  return request.delete<null>({ url: Api.PageShare, data });
+export const disableShareApi = (params: PageDetailParams) => {
+  return request.delete<null>({ url: Api.PageShare, params });
 };

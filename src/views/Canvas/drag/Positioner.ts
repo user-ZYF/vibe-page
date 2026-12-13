@@ -1,16 +1,13 @@
 import type { CanvasInnerElement, CanvasRootElement, CanvasInnerElementTypeEnum } from "@/views/Canvas/types";
 import { DropPositionEnum } from "@/constants/home";
-import { isParentElement, isChildTypeAllowed, isSubtreeAllowed } from "@/views/Canvas/types";
-import { findElementInTree, findParentIdInTree } from "@/utils/tree-traversal";
-import type { NodeInfo, DropIndicator, PlaceholderLine, DropPositionResult } from "./types";
+import { isParentElement, isChildTypeAllowed, isSubtreeAllowed } from "@/views/Canvas/tag-constraints";
+import { findElementInTree, findParentIdInTree, getAncestorConstraints } from "@/utils/tree-traversal";
+import type { NodeInfo, DropIndicator, PlaceholderLine, DropPositionResult, LayoutClassification } from "./types";
 import type { NodeRegistry } from "./NodeRegistry";
 import { DisplayStyleEnum, FlexDirectionEnum, FloatStyleEnum, LayoutModeEnum, PositionStyleEnum } from "@/constants/style";
 
 /**
  * 根据子元素维度数组和鼠标坐标计算插入位置
- *
- * 核心思路：取矩形边缘距鼠标最近的子元素作锚点，
- * 再按锚点自身的布局轴与排列方向判断插入到其前面还是后面
  */
 export function findDropPosition(
   /** 子元素维度数组 */
@@ -20,10 +17,10 @@ export function findDropPosition(
   /** 鼠标 Y 坐标（视口坐标） */
   posY: number
 ): DropPositionResult {
-  /** 非 absolute/fixed 定位锚点集合 */
+  // 定位元素不能作为锚点
   const anchors = dims.filter((d) => d.mode !== LayoutModeEnum.FREE);
 
-  /** 容器内无可参考的子元素 → 插到容器开头 */
+  // 无参考锚点，直接作为插入到开头
   if (anchors.length === 0) {
     return { anchor: null, where: DropPositionEnum.BEFORE };
   }
@@ -35,7 +32,7 @@ export function findDropPosition(
   return { anchor, where };
 }
 
-/** 取矩形边缘距鼠标最近的元素（距离相等时偏向 DOM 靠后的元素） */
+/** 取矩形边缘距鼠标最近的元素 */
 function nearestAnchor(dims: NodeInfo[], posX: number, posY: number): NodeInfo {
   let anchor = dims[0];
   let minDist = Infinity;
@@ -43,7 +40,7 @@ function nearestAnchor(dims: NodeInfo[], posX: number, posY: number): NodeInfo {
   for (const dim of dims) {
     const dx = Math.max(dim.left - posX, 0, posX - dim.right);
     const dy = Math.max(dim.top - posY, 0, posY - dim.bottom);
-    /** 鼠标到矩形边缘的平方距离（比较大小无需开方） */
+    // 相对距离更近的做为锚点
     const dist = dx * dx + dy * dy;
     if (dist <= minDist) {
       minDist = dist;
@@ -56,10 +53,9 @@ function nearestAnchor(dims: NodeInfo[], posX: number, posY: number): NodeInfo {
 
 /**
  * 判断鼠标是否位于锚点「之前」
- * - 纵向锚点：比较垂直中心点；横向锚点：比较水平中心点
- * - 主轴反向（flex-direction: *-reverse、float: right）：轴向比较取反，与视觉顺序保持一致
  */
 function isBeforeAnchor(anchor: NodeInfo, posX: number, posY: number): boolean {
+  // 锚点的中心坐标
   const center =
     anchor.mode === LayoutModeEnum.HORIZONTAL
       ? anchor.left + anchor.outerWidth / 2
@@ -77,7 +73,7 @@ export class Positioner {
 
   /**
    * 计算落点 Indicator
-   * @param dropTargetId 当前 dragover 的目标元素 id
+   * @param dropTargetId 放置位置的目标元素 id
    * @param x 鼠标 clientX
    * @param y 鼠标 clientY
    * @param elements 全量 CanvasElement 树
@@ -96,63 +92,71 @@ export class Positioner {
     dragType: CanvasInnerElementTypeEnum | null,
     dragElement: CanvasInnerElement | null
   ): DropIndicator | null {
-    /** 找到最近的 isContainer 祖先 */
+    // 找到最近的 isContainer 祖先
     let parentId = this.getContainerAncestor(dropTargetId, root, registry);
 
-    /** 获取 parentId 对应的 DOM 元素（注册表与元素树短暂不同步时兜底） */
-    let parentEl = parentId ? registry.get(parentId)?.el : undefined;
-
-    if (!parentId || !parentEl) {
+    if (!parentId) {
       return null;
     }
 
-    /** 命中目标位于被拖元素子树内（含自身）：整个区域均为非法落点，跳过边缘上升 */
+    // 获取 parentId 对应的 DOM 元素
+    let parentEl = registry.get(parentId)!.el;
+
+
+    // 拖拽元素到自身或自身子树内，视为非法嵌套
     const isOverDraggedSubtree =
       draggingId !== null && this.isDescendantOrSelf(draggingId, dropTargetId, root);
 
-    /** 如果鼠标接近元素的边框，则上升到父级 */
-    if (!isOverDraggedSubtree && parentId !== root.id && this.isNearBorder(parentEl, x, y)) {
-      parentId = findParentIdInTree(root, parentId);
-      parentEl = parentId ? registry.get(parentId)?.el : undefined;
-      if (!parentId || !parentEl) return null;
+    // 目标元素在拖拽元素的内部或就是拖拽元素，会产生循环引用
+    if (isOverDraggedSubtree) {
+      return {
+        parentId,
+        index: 0,
+        where: DropPositionEnum.BEFORE,
+        rect: this.computeRect(null, DropPositionEnum.BEFORE, parentEl),
+        error: "不允许插入到自身",
+      };
     }
 
-    /** 获取父级内所有直接子元素的维度（含各自布局模式） */
+    // 鼠标位置接近元素的边框，插入位置上升到父级
+    if (parentId !== root.id && this.isNearBorder(parentEl, x, y)) {
+      parentId = findParentIdInTree(root, parentId);
+      if(!parentId){
+        return null;
+      }
+      parentEl = registry.get(parentId)!.el;
+    }
+
+    // 获取父级内所有直接子元素的节点信息
     const childInfos = this.getChildNodeInfos(parentId, root, registry, parentEl);
 
     const { anchor, where } = findDropPosition(childInfos, x, y);
 
-    /** 锚点在 children 数组中的真实下标（无锚点时插入到容器开头） */
+    // 锚点在 children 数组中的真实下标
     const index = anchor ? anchor.childIndex : 0;
 
-    /** 错误信息 */
+    /** 计算占位线 rect */
+    const rect = this.computeRect(anchor, where, parentEl);
+
+    // 校验嵌套结构是否符合HTML规范（含祖先链后代约束）
     let error = "";
-
-    /** 是否为非法落点（不能拖入自身或其后代，命中被拖元素自身区域同样非法） */
-    if(isOverDraggedSubtree || (draggingId !== null && this.isDescendantOrSelf(draggingId, parentId, root))){
-      error = "不允许插入到自身";
-    }
-
-    /** 检查子元素类型是否被父元素类型的结构约束（directInclude/directExclude/descendantInclude/descendantExclude）允许 */
-    if(!error && dragType !== null){
+    if (dragType !== null) {
       const parentElement = findElementInTree(root, parentId);
-      if(parentElement){
-        if(dragElement){
-          /** 已有元素：递归检查整个子树 */
-          if(!isSubtreeAllowed(parentElement, dragElement)){
+      if (parentElement) {
+        const ancestorConstraints = getAncestorConstraints(root, parentId);
+        if (dragElement) {
+          // 已有元素需要递归检查整个子树
+          if (!isSubtreeAllowed(parentElement, dragElement, ancestorConstraints)) {
             error = "该元素或其子元素不允许放入此容器";
           }
         } else {
-          /** 新元素：仅检查类型 */
-          if(!isChildTypeAllowed(parentElement, dragType)){
+          // 新元素仅检查类型
+          if (!isChildTypeAllowed(parentElement, dragType, ancestorConstraints)) {
             error = "该元素不允许放入此容器";
           }
         }
       }
     }
-
-    /** 计算占位线 rect */
-    const rect = this.computeRect(anchor, where, parentEl);
 
     return {
       parentId,
@@ -202,11 +206,10 @@ export class Positioner {
     const infos: NodeInfo[] = [];
 
     for (let i = 0; i < children.length; i++) {
-      const reg = registry.get(children[i].id);
-      if (!reg) continue;
+      const reg = registry.get(children[i].id)!;
       const style = getComputedStyle(reg.el);
 
-      /** display:none 不渲染，不作插入锚点 */
+      // display:none不渲染，不作插入锚点
       if (style.display === DisplayStyleEnum.NONE) continue;
 
       const rect = reg.el.getBoundingClientRect();
@@ -229,41 +232,6 @@ export class Positioner {
     return infos;
   }
 
-  /** 判断元素是否为 absolute/fixed 定位（完全脱离文档流，不影响兄弟布局） */
-  private isPositioned(style: CSSStyleDeclaration): boolean {
-    return (
-      style.position === PositionStyleEnum.ABSOLUTE || style.position === PositionStyleEnum.FIXED
-    );
-  }
-
-  /**
-   * 判断子元素按自身 display 是否参与纵向文档流。
-   * float / position / display:none 由调用方先行排除
-   */
-  private isInVerticalFlow(style: CSSStyleDeclaration): boolean {
-    /** 自身 display 类型 */
-    switch (style.display) {
-      case DisplayStyleEnum.BLOCK:
-      case DisplayStyleEnum.FLEX:
-      /** 块级网格在文档流中纵向排列 */
-      case DisplayStyleEnum.GRID:
-      /** 列表项纵向排列 */
-      case DisplayStyleEnum.LIST_ITEM:
-      /** 表格为块级元素，纵向排列 */
-      case DisplayStyleEnum.TABLE:
-      /** 表格行在表组内纵向排列 */
-      case DisplayStyleEnum.TABLE_ROW:
-      /** 表头/表体/表脚组在表格内纵向排列 */
-      case DisplayStyleEnum.TABLE_HEADER_GROUP:
-      case DisplayStyleEnum.TABLE_ROW_GROUP:
-      case DisplayStyleEnum.TABLE_FOOTER_GROUP:
-      /** 表格标题纵向排列 */
-      case DisplayStyleEnum.TABLE_CAPTION:
-        return true;
-    }
-
-    return false;
-  }
 
   /**
    * 判定元素的布局模式与主轴方向：
@@ -277,12 +245,16 @@ export class Positioner {
   private classifyElementMode(
     style: CSSStyleDeclaration,
     parentStyle: CSSStyleDeclaration
-  ): { mode: LayoutModeEnum; reversed: boolean } {
-    /** 正向结果 */
-    const result = (mode: LayoutModeEnum, reversed = false) => ({ mode, reversed });
+  ): LayoutClassification {
+    // 定位元素（absolute/fixed 完全脱离文档流，不影响兄弟布局）
+    if (style.position === PositionStyleEnum.ABSOLUTE || style.position === PositionStyleEnum.FIXED) {
+      return {
+        mode: LayoutModeEnum.FREE,
+        reversed: false
+      }
+    }
 
-    if (this.isPositioned(style)) return result(LayoutModeEnum.FREE);
-
+    // flex布局
     if (
       parentStyle.display === DisplayStyleEnum.FLEX ||
       parentStyle.display === DisplayStyleEnum.INLINE_FLEX
@@ -293,22 +265,53 @@ export class Positioner {
       const isReverse =
         parentStyle.flexDirection === FlexDirectionEnum.ROW_REVERSE ||
         parentStyle.flexDirection === FlexDirectionEnum.COLUMN_REVERSE;
-      return result(isColumn ? LayoutModeEnum.VERTICAL : LayoutModeEnum.HORIZONTAL, isReverse);
+      return { 
+        mode: isColumn ? LayoutModeEnum.VERTICAL : LayoutModeEnum.HORIZONTAL,
+        reversed: isReverse 
+      }
     }
 
+    // grid布局
     if (
       parentStyle.display === DisplayStyleEnum.GRID ||
       parentStyle.display === DisplayStyleEnum.INLINE_GRID
     ) {
-      return result(LayoutModeEnum.HORIZONTAL);
+      return { 
+        mode: LayoutModeEnum.HORIZONTAL,
+        reversed: false
+      }
     }
 
-    /** 右浮动从容器右缘排起，视觉顺序与 DOM 顺序相反（同 row-reverse） */
+    // 浮动
     if (style.float !== FloatStyleEnum.NONE) {
-      return result(LayoutModeEnum.HORIZONTAL, style.float === FloatStyleEnum.RIGHT);
+      return { 
+        mode: LayoutModeEnum.HORIZONTAL, 
+        reversed: style.float === FloatStyleEnum.RIGHT 
+      }
     }
 
-    return result(this.isInVerticalFlow(style) ? LayoutModeEnum.VERTICAL : LayoutModeEnum.HORIZONTAL);
+    // 元素自身display: block/表格行/列表项等→ 纵向，其余 → 横向
+    switch (style.display) {
+      case DisplayStyleEnum.BLOCK:
+      case DisplayStyleEnum.FLEX:
+      case DisplayStyleEnum.GRID:
+      case DisplayStyleEnum.LIST_ITEM:
+      case DisplayStyleEnum.TABLE:
+      case DisplayStyleEnum.TABLE_ROW:
+      case DisplayStyleEnum.TABLE_HEADER_GROUP:
+      case DisplayStyleEnum.TABLE_ROW_GROUP:
+      case DisplayStyleEnum.TABLE_FOOTER_GROUP:
+      case DisplayStyleEnum.TABLE_CAPTION:
+        return { 
+          mode: LayoutModeEnum.VERTICAL, 
+          reversed: false 
+        }
+    }
+
+    return { 
+      mode: LayoutModeEnum.HORIZONTAL, 
+      reversed: false 
+    }
   }
 
   /** 获取指定父级的直接子元素列表 */

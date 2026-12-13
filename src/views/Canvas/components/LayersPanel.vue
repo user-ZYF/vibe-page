@@ -44,8 +44,8 @@ import { ref, computed, inject, watch } from 'vue';
 import { storeToRefs } from 'pinia';
 import { useCanvasStore } from '@/store/canvas';
 import { CanvasElementTypeEnum, getElementDisplayName } from '@/constants/home';
-import { isParentElement, isSubtreeAllowed } from '@/views/Canvas/types';
-import { findElementInTree } from '@/utils/tree-traversal';
+import { isParentElement, isSubtreeAllowed } from '@/views/Canvas/tag-constraints';
+import { findElementInTree, getAncestorConstraints } from '@/utils/tree-traversal';
 import type { CanvasElement, CanvasInnerElement, CanvasParentElement, CanvasRootElement } from '@/views/Canvas/types';
 import { HIDDEN_KEYS, TOGGLE_SHOW_KEY } from '../constants.ts';
 import { scrollElementToCanvasTop } from '@/composables/useCanvasScroll';
@@ -142,19 +142,19 @@ const allowDrop: AllowDropFunction = (
   if (dropId === rootId.value && type !== 'inner') return false;
 
   if (type === 'inner') {
-    /** 放入容器内部：检查目标容器是否允许接收该子树 */
+    /** 放入容器内部：检查目标容器是否允许接收该子树（含祖先链后代约束） */
     const dropEl = findElementInTree(root.value, dropId);
     if (!dropEl) return false;
     if (!isParentElement(dropEl)) return false;
-    return isSubtreeAllowed(dropEl, dragElement);
+    return isSubtreeAllowed(dropEl, dragElement, getAncestorConstraints(root.value, dropId));
   }
 
-  /** before / after：检查目标元素的父容器是否允许接收该子树 */
+  /** before / after：检查目标元素的父容器是否允许接收该子树（含祖先链后代约束） */
   const parentId = canvasStore.getParentElementId(dropId);
   if (!parentId) return false;
   const parentEl = findElementInTree(root.value, parentId);
   if (!parentEl) return false;
-  return isSubtreeAllowed(parentEl, dragElement);
+  return isSubtreeAllowed(parentEl, dragElement, getAncestorConstraints(root.value, parentId));
 };
 
 /** 获取元素在父容器 children 中的索引 */

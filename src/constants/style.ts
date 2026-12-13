@@ -556,7 +556,7 @@ export enum LayoutModeEnum {
   VERTICAL = 1,
   /** 横向排列（flex-row / float / inline-block / grid / 表格单元格等） */
   HORIZONTAL = 2,
-  /** 自由定位（absolute/fixed，完全脱流，不作插入锚点） */
+  /** 自由定位（absolute/fixed） */
   FREE = 3,
 }
 

@@ -1,6 +1,6 @@
 import { cloneDeep, isEqual } from 'lodash'
 import type { CanvasStorageData, CanvasElement, CanvasInnerElement, CanvasRootElement, ParsedCssRule, ElementPosition, MergedStyleRule } from '@/views/Canvas/types'
-import { isParentElement } from '@/views/Canvas/types'
+import { isParentElement } from '@/views/Canvas/tag-constraints'
 import { findElementInList, findElementInTree, forEachElementInList } from '@/utils/tree-traversal'
 import { StyleRuleTypeEnum } from '@/constants/style'
 import type { CollabOp, FilterLocalOpsResult, RebaseLocalOpsResult } from '@/api/model/collab'

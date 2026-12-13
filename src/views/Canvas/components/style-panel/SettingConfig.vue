@@ -279,8 +279,8 @@ import {
   type CanvasFormElement,
   type CanvasTextElement,
   type CanvasHeadingElement,
-  isParentElement,
 } from '@/views/Canvas/types';
+import { isParentElement } from '@/views/Canvas/tag-constraints';
 
 defineOptions({
   name: 'SettingConfig',

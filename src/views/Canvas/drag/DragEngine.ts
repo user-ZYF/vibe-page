@@ -58,11 +58,12 @@ class DragEngine {
         return;
       }
 
-      /** 计算当前拖拽元素的类型（已有元素从树中查找，新元素取 dragNewType） */
+      // 当前拖拽元素的类型
       let dragType: CanvasInnerElementTypeEnum | null = null;
       let dragElement: CanvasInnerElement | null = null;
       if (dragStore.draggingId) {
         const draggedEl = findElementInTree(canvasStore.root, dragStore.draggingId);
+        // 根元素不能拖拽
         if (draggedEl && draggedEl.type !== CanvasElementTypeEnum.ROOT) {
           dragType = draggedEl.type as CanvasInnerElementTypeEnum;
           dragElement = draggedEl as CanvasInnerElement;
@@ -71,7 +72,7 @@ class DragEngine {
         dragType = dragStore.dragNewType;
       }
 
-      // /** 从事件目标元素触发，向上找注册过的画布元素 */
+      // e.target可能并不是画布元素，而是画布元素的一部分
       const targetReg = nodeRegistry.getNodeFromElement(e.target as HTMLElement);
       const dropTargetId = targetReg ? targetReg.id : id;
 
@@ -86,7 +87,7 @@ class DragEngine {
         dragElement
       );
 
-      /** 非法落点显示 not-allowed 光标（拖拽中 CSS cursor 不生效，需通过 dropEffect 控制） */
+      // 非法落点显示 not-allowed 光标
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = indicator && !indicator.error
           ? (dragStore.dragNewType !== null ? "copy" : "move")

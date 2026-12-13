@@ -1,5 +1,6 @@
-import type { CanvasElement, CanvasInnerElement, CanvasRootElement } from '@/views/Canvas/types';
-import { isParentElement } from '@/views/Canvas/types';
+import type { CanvasElement, CanvasInnerElement, CanvasRootElement, TagConstraints } from '@/views/Canvas/types';
+import { isParentElement, resolveElementTag } from '@/views/Canvas/tag-constraints';
+import { TAG_CONSTRAINTS } from '@/constants/home';
 
 /**
  * 在元素列表（含子孙）中查找指定 id 的元素
@@ -52,6 +53,28 @@ export function findParentIdInList(list: CanvasInnerElement[], id: string, paren
 export function findParentIdInTree(root: CanvasRootElement, id: string): string {
   if (id === root.id) return '';
   return findParentIdInList(root.children, id, root.id);
+}
+
+/**
+ * 收集指定元素祖先链上的后代约束
+ * @param root 根元素
+ * @param id 目标元素 id
+ * @returns 存在后代约束的祖先约束列表
+ */
+export function getAncestorConstraints(root: CanvasRootElement, id: string): TagConstraints[] {
+  const constraints: TagConstraints[] = [];
+  let currentId = findParentIdInTree(root, id);
+  while (currentId) {
+    const el = findElementInTree(root, currentId);
+    if (el) {
+      const c = TAG_CONSTRAINTS[resolveElementTag(el)];
+      if (c && (c.descendantIncludeTags !== undefined || c.descendantExcludeTags !== undefined)) {
+        constraints.push(c);
+      }
+    }
+    currentId = findParentIdInTree(root, currentId);
+  }
+  return constraints;
 }
 
 /**

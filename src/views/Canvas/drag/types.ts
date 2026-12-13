@@ -6,15 +6,11 @@ import { DropPositionEnum } from "@/constants/home";
 import type { LayoutModeEnum } from "@/constants/style";
 
 /** 单个子元素的几何维度（复用于 findDropPosition） */
-export interface NodeInfo {
+export interface NodeInfo extends LayoutClassification {
   /** 元素 id */
   id: string;
   /** 在父容器 children 数组中的真实下标 */
   childIndex: number;
-  /** 元素自身布局模式（决定其作为锚点时的判定轴和占位线方向） */
-  mode: LayoutModeEnum;
-  /** 排列方向是否反向（flex-direction: *-reverse、float: right），影响「之前」的轴向比较方向 */
-  reversed: boolean;
   /** 顶部距视口距离 */
   top: number;
   /** 左侧距视口距离 */
@@ -29,11 +25,19 @@ export interface NodeInfo {
   bottom: number;
 }
 
-/** 落点计算结果（复用于 findDropPosition） */
+/** 元素布局分类结果 */
+export interface LayoutClassification {
+  /** 布局模式 */
+  mode: LayoutModeEnum;
+  /** 排列方向是否反向 */
+  reversed: boolean;
+}
+
+/** 落点计算结果 */
 export interface DropPositionResult {
-  /** 插入参照的锚点元素（null = 容器中无可参照的子元素） */
+  /** 锚点元素 */
   anchor: NodeInfo | null;
-  /** 插入到锚点元素的前面还是后面 */
+  /** 插入位置 */
   where: DropPositionEnum.BEFORE | DropPositionEnum.AFTER;
 }
 

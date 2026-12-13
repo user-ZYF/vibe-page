@@ -5,7 +5,6 @@ import {
   CanvasLinkElement,
   CanvasRootElement,
   CanvasElement,
-  isParentElement,
   CanvasInputElement,
   CanvasTextareaElement,
   CanvasRadioElement,
@@ -23,6 +22,7 @@ import {
   CanvasGeneralElement,
 } from '@/views/Canvas/types';
 import { CanvasElementTypeEnum, ELEMENT_TYPE_TAG_MAP, LinkTargetEnum, TABLE_SCOPE_ATTR_MAP } from '@/constants/home';
+import { isParentElement } from '@/views/Canvas/tag-constraints';
 import { StyleRuleTypeEnum } from '@/constants/style';
 
 import type { ParsedCssRule } from '@/views/Canvas/types';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSubtreeAllowed, isChildTypeAllowed } from '@/views/Canvas/types';
+import { isSubtreeAllowed, isChildTypeAllowed } from '@/views/Canvas/tag-constraints';
 import type {
   CanvasInnerElement,
   CanvasGeneralElement,

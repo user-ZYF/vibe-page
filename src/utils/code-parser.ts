@@ -47,7 +47,8 @@ import { parseCss } from '@/utils/css-parser'
 import { sanitizeUrl, sanitizeNavigationUrl, sanitizeCssUrl, sanitizeAttributeValue } from '@/utils/sanitize'
 import { generateId } from '@/utils/id'
 import { styleConfigToCss, declarationWins, enumValue } from '@/utils/style-converter'
-import { isParentElement, normalizeChildren, type CanvasRootElement, type CanvasStorageData, type ParsedCssRule, type ElementClass } from '@/views/Canvas/types'
+import { isParentElement, normalizeChildren } from '@/views/Canvas/tag-constraints'
+import type { CanvasRootElement, CanvasStorageData, ParsedCssRule, ElementClass } from '@/views/Canvas/types'
 
 /** 根元素（body 标签）属性补丁 */
 export interface ParsedRootPatch {

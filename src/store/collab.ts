@@ -215,6 +215,8 @@ export const useCollabStore = defineStore('collab', () => {
       case CollabMsgTypeEnum.REJECT:
         // 本地画布基于旧基准，需要rebase并丢掉冲突操作，可视为迷你版断线
         if (baseData.value) {
+          // 被拒的操作确定未被服务端应用，不应视作远程基准的一部分
+          pendingLocalOps = [];
           rejoinCanvas(baseData.value, msg.canvasData);
         } else {
           remoteLoad(msg.canvasData, cloneDeep(msg.canvasData));

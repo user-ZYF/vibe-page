@@ -16,18 +16,26 @@ interface HashTask {
   chunkSize: number;
 }
 
+/** 计算完成消息 */
+interface WorkerDoneMessage {
+  type: 'done';
+  /** 整文件 MD5 */
+  fileHash: string;
+  /** 各分片 MD5 */
+  chunks: ChunkDescriptor[];
+  /** 分片总数 */
+  totalChunks: number;
+}
+
+/** 计算失败消息 */
+interface WorkerErrorMessage {
+  type: 'error';
+  /** 错误信息 */
+  message: string;
+}
+
 /** 回传主线程的消息 */
-type WorkerMessage =
-  | {
-      type: 'done';
-      /** 整文件 MD5 */
-      fileHash: string;
-      /** 各分片 MD5 */
-      chunks: ChunkDescriptor[];
-      /** 分片总数 */
-      totalChunks: number;
-    }
-  | { type: 'error'; message: string };
+type WorkerMessage = WorkerDoneMessage | WorkerErrorMessage;
 
 self.onmessage = async (e: MessageEvent<HashTask>) => {
   try {
@@ -37,6 +45,7 @@ self.onmessage = async (e: MessageEvent<HashTask>) => {
     const chunks: ChunkDescriptor[] = [];
     // 逐片读取：增量累计文件 MD5，内存占用与文件大小解耦，同时记录各分片 MD5
     for (let i = 0; i < totalChunks; i++) {
+      // file本身只是一个索引对象，不包含完整内容，.arrayBuffer()时才会加载文件内容
       const buffer = await file.slice(i * chunkSize, (i + 1) * chunkSize).arrayBuffer();
       fileSpark.append(buffer);
       chunks.push({ index: i, hash: SparkMD5.ArrayBuffer.hash(buffer) });

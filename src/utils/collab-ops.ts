@@ -331,9 +331,8 @@ export function applyOps(canvasData: CanvasStorageData, ops: CollabOp[]): Canvas
  * 过滤本地的冲突操作
  * @param localOps 本地未确认操作
  * @param remoteOps 远程操作
- * @param localBaseData 本地基准数据（用于解析远程删除元素的子孙 id）
- * @param remoteBaseData 远程操作应用后的画布数据（用于校验本地 move/add 的目标父级位置）
- * @returns 裁剪后的本地操作与是否有操作被丢弃
+ * @param localBaseData 本地基准数据
+ * @param remoteBaseData 远程操作应用后的画布数据
  */
 export function filterLocalOps(
   localOps: CollabOp[],
@@ -499,5 +498,5 @@ export function rebaseLocalOps(
   // 过滤掉本地操作中和远程操作相冲突的部分
   const { ops, dropped } = filterLocalOps(localOps, remainRemoteOps, localBaseData, remoteBaseData);
   const canvasData = ops.length ? applyOps(remoteBaseData, ops) : cloneDeep(remoteBaseData)
-  return { canvasData, ops: deriveOps(remoteBaseData, canvasData), dropped }
+  return { canvasData, ops, dropped }
 }

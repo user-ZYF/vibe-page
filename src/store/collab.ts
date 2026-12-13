@@ -163,7 +163,7 @@ export const useCollabStore = defineStore('collab', () => {
     allLocalOps = rebased.ops;
     remoteLoad(remoteCanvasData, cloneDeep(rebased.canvasData));
     if (rebased.dropped) {
-      message.warning('你的部分离线修改与协作者冲突，已同步为最新版本');
+      message.warning('你的部分修改与协作者冲突，已同步为最新版本');
     }
     sendLocalOps();
     // 恢复选中
@@ -213,9 +213,12 @@ export const useCollabStore = defineStore('collab', () => {
         resend();
         return;
       case CollabMsgTypeEnum.REJECT:
-        // 对齐最新服务端基准后重发
-        baseData.value = cloneDeep(msg.canvasData);
-        resend();
+        // 本地画布基于旧基准，需要rebase并丢掉冲突操作，可视为迷你版断线
+        if (baseData.value) {
+          rejoinCanvas(baseData.value, msg.canvasData);
+        } else {
+          remoteLoad(msg.canvasData, cloneDeep(msg.canvasData));
+        }
         return;
       case CollabMsgTypeEnum.OP_BCAST:
         handleRemoteOp(msg);

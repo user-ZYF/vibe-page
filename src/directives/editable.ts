@@ -112,8 +112,8 @@ export const editable: Directive<HTMLElement, EditableBinding> = {
       /** 非编辑状态下，强制同步 DOM 文本与数据，修复 contenteditable 导致的 VNode/DOM 不同步问题（如撤销/重做后 DOM 残留 <br>） */
       if (!state.isEditing) {
         const expectedText = state.binding.getText();
-        if (el.innerText !== expectedText) {
-          el.innerText = expectedText;
+        if (el.textContent !== expectedText) {
+          el.textContent = expectedText;
         }
       }
     }

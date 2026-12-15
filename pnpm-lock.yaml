@@ -45,8 +45,8 @@ importers:
         specifier: ^3.4.0
         version: 3.4.0
       '@zyf_dsb/me-ui':
-        specifier: 0.0.10
-        version: 0.0.10(@element-plus/icons-vue@2.3.2(vue@3.5.43(typescript@6.0.3)))(@vueuse/core@14.4.0(vue@3.5.43(typescript@6.0.3)))(async-validator@4.2.5)(js-easing-functions@1.0.3)(lodash@4.18.1)(uuid@14.0.2)(vue@3.5.43(typescript@6.0.3))
+        specifier: latest
+        version: 0.0.11(@element-plus/icons-vue@2.3.2(vue@3.5.43(typescript@6.0.3)))(@vueuse/core@14.4.0(vue@3.5.43(typescript@6.0.3)))(async-validator@4.2.5)(js-easing-functions@1.0.3)(lodash@4.18.1)(uuid@14.0.2)(vue@3.5.43(typescript@6.0.3))
       ant-design-vue:
         specifier: ^4.2.6
         version: 4.2.6(vue@3.5.43(typescript@6.0.3))
@@ -682,8 +682,8 @@ packages:
   '@zumer/snapdom@3.4.0':
     resolution: {integrity: sha512-V+hMcFtsZmFCiqzwZjTOFvEDtaz+Bt6Tp4qpftQPcxjIFdziYVXdpovs33mCxrFys0sixAeWc9q6QkSR4Vv8cQ==}
 
-  '@zyf_dsb/me-ui@0.0.10':
-    resolution: {integrity: sha512-WScyTaefHr2xRoByyLu7HWw/Vpg3PpAhW5RWoaKubKoBAVQyM7+bB7LPzj01QyjqlmH0vUo4yJBVrzj/nWPypQ==}
+  '@zyf_dsb/me-ui@0.0.11':
+    resolution: {integrity: sha512-UfuoVF28tW+uuaVTJLszCUqsZxh7wvwsQxU9YZwxq5vJeYUKtwjllSAOtqtHgvhB8YzBGhKDz+MRI5L7zxDQIQ==}
     peerDependencies:
       '@element-plus/icons-vue': ^2.3.2
       '@vueuse/core': ^14.4.0
@@ -2461,7 +2461,7 @@ snapshots:
 
   '@zumer/snapdom@3.4.0': {}
 
-  '@zyf_dsb/me-ui@0.0.10(@element-plus/icons-vue@2.3.2(vue@3.5.43(typescript@6.0.3)))(@vueuse/core@14.4.0(vue@3.5.43(typescript@6.0.3)))(async-validator@4.2.5)(js-easing-functions@1.0.3)(lodash@4.18.1)(uuid@14.0.2)(vue@3.5.43(typescript@6.0.3))':
+  '@zyf_dsb/me-ui@0.0.11(@element-plus/icons-vue@2.3.2(vue@3.5.43(typescript@6.0.3)))(@vueuse/core@14.4.0(vue@3.5.43(typescript@6.0.3)))(async-validator@4.2.5)(js-easing-functions@1.0.3)(lodash@4.18.1)(uuid@14.0.2)(vue@3.5.43(typescript@6.0.3))':
     dependencies:
       '@element-plus/icons-vue': 2.3.2(vue@3.5.43(typescript@6.0.3))
       '@vueuse/core': 14.4.0(vue@3.5.43(typescript@6.0.3))

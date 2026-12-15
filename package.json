@@ -27,7 +27,7 @@
     "@uiw/codemirror-theme-github": "^4.25.11",
     "@vueuse/core": "^14.4.0",
     "@zumer/snapdom": "^3.4.0",
-    "@zyf_dsb/me-ui": "0.0.10",
+    "@zyf_dsb/me-ui": "latest",
     "ant-design-vue": "^4.2.6",
     "axios": "^1.20.0",
     "codemirror": "^6.0.2",

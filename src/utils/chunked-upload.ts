@@ -117,8 +117,7 @@ async function uploadChunk(
 }
 
 /**
- * 分片断点续传：hash 在 Web Worker 中计算避免阻塞主线程，分片经并发连接池并行传输
- * 服务端以 fileHash 跟踪已收分片，中断后重新调用即可只补缺失分片
+ * 分片断点续传
  * @param file 待上传文件（如需取消，调用方需设置 uid 并配合 cancelTask）
  * @param onProgress 进度回调（0-100）
  * @returns 文件访问 URL

@@ -1,8 +1,4 @@
-/**
- * CSS 代码解析器
- * 借助浏览器 CSSOM 解析 CSS，再把结果转成与框架无关的规则对象。
- * 对无法安全拆成声明键值对的规则，通过源码索引取回完整规则文本透传。
- */
+/** CSS 代码解析器 */
 
 import type { ParsedCssRule } from "@/types/canvas";
 import { StyleRuleTypeEnum } from "@/constants/style";

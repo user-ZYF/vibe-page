@@ -5,11 +5,7 @@ import { useCanvasStore } from '@/store/modules/canvas';
 /** 存储元素隐藏前的原始 display 声明值（含可能未在 styleConfig 中表达的 grid 等值） */
 const originalDisplayMap = new Map<string, string | undefined>();
 
-/**
- * 画布元素可见性控制
- * 通过直写元素 #id 规则的 display 声明来控制显示/隐藏（style 为全量声明的事实来源），
- * 恢复时还原隐藏前的值；同步 diff 仅在面板修改 styleConfig 时写回，直写的声明不受影响
- */
+/** 画布元素可见性控制 */
 export function useElementVisibility(elementId: string) {
   const canvasStore = useCanvasStore();
   const hiddenKeys = inject<Ref<string[]>>(HIDDEN_KEYS)!;

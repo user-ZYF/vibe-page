@@ -1,7 +1,7 @@
 import { onBeforeUnmount } from 'vue';
 
 /**
- * rAF 帧节流：高频触发合并为每帧最多一次回调，组件卸载时自动取消未执行的回调
+ * rAF 帧节流
  * @param fn 节流的回调
  * @returns 节流后的触发函数
  */

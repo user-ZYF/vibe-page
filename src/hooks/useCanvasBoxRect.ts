@@ -50,10 +50,7 @@ export function getCanvasEl(): Element | null {
   return nodeRegistry.get(useCanvasStore().root.id)?.el ?? null;
 }
 
-/**
- * 画布元素盒模型定位 composable
- * 提供 box 数据、rootStyle 计算属性、updateBox 方法以及 scroll/resize 自动更新
- */
+/** 画布元素盒模型定位 composable */
 export function useCanvasBoxRect() {
   /** 盒模型尺寸数据 */
   const elRect = ref<CanvasBoxRect>({

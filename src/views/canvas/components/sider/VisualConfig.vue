@@ -391,12 +391,7 @@ function handleBgGradientInput(bg: BackgroundItem, value: string) {
 function handleBgGradientBlur(bg: BackgroundItem) {
   const gradient = bgGradientValue(bg).trim();
   pendingBgGradients.value.delete(bg);
-  /**
-   * 校验规则（任一不通过即还原为旧值，不写入 model）：
-   * 1. 取值必须以渐变函数开头（linear/radial/conic-gradient 及 repeating-/-webkit- 变体）或 var() 引用，
-   *    url()、image-set()、paint()、element() 等可发起请求或执行脚本的写法直接拒绝
-   * 2. 渐变函数内部不得夹带 url()（如 linear-gradient(red, url(x))），经协议校验兜底
-   */
+  /** 校验失败则还原为旧值，不写入 model */
   if (gradient && (!GRADIENT_VALUE_REGEX.test(gradient) || sanitizeCssUrl(gradient) !== gradient)) {
     message.warning('渐变仅支持 linear-gradient、radial-gradient、conic-gradient 等渐变函数');
     return;

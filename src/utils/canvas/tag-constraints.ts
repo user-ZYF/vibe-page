@@ -1,7 +1,4 @@
-/**
- * 画布元素结构约束校验
- * 按 HTML 内容模型校验元素嵌套合法性（include/exclude 规则详见 TagConstraints）
- */
+/** 画布元素结构约束校验 */
 
 import { CanvasElementTypeEnum, ELEMENT_TYPE_TAG_MAP, HEADING_TAGS, TAG_CONSTRAINTS, TEXT_NODE_TAG } from '@/constants/canvas';
 import { isVoidElement } from '@/utils/canvas/html-parser';
@@ -120,12 +117,7 @@ function isDescendantTagAllowed(constraints: TagConstraints, descendant: CanvasI
 }
 
 /**
- * 按结构约束就地修剪子元素列表，返回过滤后的数组
- * 用于代码导入等入口保证画布树满足嵌套规范，每个子元素需同时满足：
- * 1. 直接父级的子代/后代约束（directInclude/directExclude/descendantInclude/descendantExclude）
- * 2. 自身的直接父级白名单（directParentTags）
- * 3. 所有祖先级的后代约束（descendantInclude/descendantExclude）
- * 修剪语义为整体丢弃非法子树，不做合法后代提升
+ * 按结构约束就地修剪子元素列表，返回过滤后的数组（非法子树整体丢弃）
  * @param children 待修剪的子元素列表
  * @param parentTag 直接父元素标签名
  * @param ancestorConstraints 祖先级后代约束链（递归内部传递）

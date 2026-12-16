@@ -32,11 +32,7 @@ interface EditableState {
 /** 存储各元素的可编辑状态 */
 const editableStateMap = new WeakMap<HTMLElement, EditableState>();
 
-/**
- * v-editable 自定义指令
- * 统一管理画布元素的双击编辑、失焦保存、Enter 退出等可编辑行为
- * 内置预览模式守卫，预览模式下双击不会进入编辑
- */
+/** v-editable 自定义指令（画布元素双击编辑） */
 export const editable: Directive<HTMLElement, EditableBinding> = {
   mounted(el, binding) {
     const canvasStore = useCanvasStore();

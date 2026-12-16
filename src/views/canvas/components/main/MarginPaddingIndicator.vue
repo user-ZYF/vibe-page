@@ -139,10 +139,7 @@ function handleMouseLeave() {
   currentTargetId.value = null;
 }
 
-/**
- * 重新测量悬停元素的可见性与盒模型
- * display:none 时元素无渲染框（几何数据全为 0），隐藏指示层并跳过测量
- */
+/** 重新测量悬停元素的可见性与盒模型 */
 function refreshTargetBox(el: HTMLElement) {
   isTargetDisplayed.value = getComputedStyle(el).display !== 'none';
   if (!isTargetDisplayed.value) return;

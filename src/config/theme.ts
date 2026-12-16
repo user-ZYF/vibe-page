@@ -2,11 +2,7 @@ import type { ThemeConfig } from 'ant-design-vue/es/config-provider/context';
 import { theme as antdTheme } from 'ant-design-vue';
 import type { ThemeTokens } from '@zyf_dsb/me-ui/config-provider';
 
-/**
- * 项目品牌色 Token（暗色/亮色共用）
- * 基于 Ant Design Vue 4.x 的 Design Token 系统
- * 这些值既用于 antd 组件主题，也同步映射为 CSS 变量供全局使用
- */
+/** 项目品牌色 Token（暗色/亮色共用） */
 export const brandTokens = {
   /** 主色 */
   colorPrimary: '#1677ff',

@@ -1,7 +1,4 @@
-/**
- * 原始 CSS 规则索引
- * 用 PostCSS 解析输入源码，把 CSSOM 解析出的规则映射回完整规则块。
- */
+/** 原始 CSS 规则索引 */
 
 import parse from 'postcss/lib/parse';
 import type { Declaration, Rule } from 'postcss';

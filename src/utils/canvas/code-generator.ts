@@ -3,7 +3,6 @@ import {
   CanvasParagraphElement,
   CanvasImageElement,
   CanvasLinkElement,
-  CanvasRootElement,
   CanvasElement,
   CanvasInputElement,
   CanvasTextareaElement,
@@ -194,13 +193,13 @@ function buildAttributes(element: CanvasElement): string {
     if (safeValue !== null) attrs.push(`${name}="${escapeHtml(safeValue)}"`);
   });
 
-  return attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
+  return attrs.join(' ');
 }
 
 /**
  * 获取元素的文本内容
  */
-function getElementContent(element: CanvasElement): string {
+function getElementTextContent(element: CanvasElement): string {
   switch (element.type) {
     case CanvasElementTypeEnum.BUTTON:
       return escapeText((element as CanvasButtonElement).text);
@@ -220,9 +219,9 @@ function getElementContent(element: CanvasElement): string {
 }
 
 /**
- * 解析元素对应的 HTML 标签
+ * 获取元素对应的 HTML 标签
  */
-function resolveTag(element: CanvasElement): string {
+function getElementTag(element: CanvasElement): string {
   if (element.type === CanvasElementTypeEnum.HEADING) {
     return resolveHeadingTag((element as CanvasHeadingElement).level);
   }
@@ -236,50 +235,49 @@ function resolveTag(element: CanvasElement): string {
 /**
  * 递归生成单个元素的 HTML 字符串
  */
-function elementToHtml(element: CanvasElement, indent: number = 0): string {
+export function generateHtml(element: CanvasElement, indent: number = 0): string {
   const pad = '  '.repeat(indent);
 
   /** 纯文本元素：无标签无属性，直接输出文本内容 */
   if (element.type === CanvasElementTypeEnum.TEXT) {
-    const content = getElementContent(element);
+    const content = getElementTextContent(element);
     return `${pad}${content}`;
   }
 
-  const tag = resolveTag(element);
+  const tag = getElementTag(element);
   const attrs = buildAttributes(element);
 
   /** 自闭合标签 */
   if (isVoidElement(tag)) {
-    return `${pad}<${tag}${attrs} />`;
+    return `${pad}<${tag} ${attrs} />`;
   }
 
   /** 容器元素（含根元素）：递归生成子元素 */
   if (isParentElement(element)) {
     if (element.children.length === 0) {
-      return `${pad}<${tag}${attrs}></${tag}>`;
+      return `${pad}<${tag} ${attrs}></${tag}>`;
     }
-    const childrenHtml = element.children.map((child) => elementToHtml(child, indent + 1)).join('\n');
-    return `${pad}<${tag}${attrs}>\n${childrenHtml}\n${pad}</${tag}>`;
+    const childrenHtml = element.children.map((child) => generateHtml(child, indent + 1)).join('\n');
+    return `${pad}<${tag} ${attrs}>\n${childrenHtml}\n${pad}</${tag}>`;
   }
 
   /** 叶子元素（按钮、段落、链接） */
-  const content = getElementContent(element);
-  return `${pad}<${tag}${attrs}>${content}</${tag}>`;
+  const content = getElementTextContent(element);
+  return `${pad}<${tag} ${attrs}>${content}</${tag}>`;
 }
 
 /**
- * 递归收集所有元素的样式，生成 CSS 规则字符串
+ * 从样式规则有序清单生成 CSS 字符串
  */
-function collectCssRules(styleRules: ParsedCssRule[] = []): string {
+export function generateCss(styleRules: ParsedCssRule[] = []): string {
   const rules: string[] = [];
 
-  // 按 styleRules 原始顺序输出（style 为事实来源，面板修改已即时写回；完整透传规则使用原始文本）
   for (const rule of styleRules) {
     const { type, selector, style, ruleBlockText } = rule;
-    const isRuleBlock = [StyleRuleTypeEnum.RAW, StyleRuleTypeEnum.AT_RULE].includes(type);
-    if (isRuleBlock) {
+    const isRawRuleText = [StyleRuleTypeEnum.RAW, StyleRuleTypeEnum.AT_RULE].includes(type);
+    if (isRawRuleText) {
       if (!ruleBlockText) continue;
-      // 完整规则文本中的 {} 是其语法结构，不做声明级校验，仅重写 < 防止 </style> 截断样式文本上下文；CSSOM 兜底复核序列化结果，仍含危险 url() 或 @import 残留的规则整条丢弃
+      // 转义【<】，防止元素非法闭合
       const text = escapeCssLt(ruleBlockText);
       if (!isDangerousCssRuleText(text)) rules.push(text);
     } else {
@@ -304,36 +302,4 @@ function collectCssRules(styleRules: ParsedCssRule[] = []): string {
   }
 
   return rules.join('\n\n');
-}
-
-/**
- * 从画布元素列表生成完整的 HTML 字符串
- * @param root 画布根元素
- * @returns 格式化后的 HTML 字符串
- */
-export function generateHtml(root: CanvasRootElement): string {
-  return elementToHtml(root);
-}
-
-/**
- * 从画布元素列表生成 CSS 字符串
- * @param root 画布根元素
- * @param styleRules 样式规则有序清单（可编辑简单单层 class 规则 + 透传 raw 规则）
- * @returns CSS 规则字符串
- */
-export function generateCss(styleRules: ParsedCssRule[] = []): string {
-  return collectCssRules(styleRules);
-}
-
-/**
- * 从画布元素列表同时生成 HTML、CSS
- * @param root 画布根元素
- * @param styleRules 样式规则有序清单
- * @returns { html: string, css: string }
- */
-export function generateCode(root: CanvasRootElement, styleRules: ParsedCssRule[] = []): { html: string; css: string; } {
-  return {
-    html: generateHtml(root),
-    css: generateCss(styleRules),
-  };
 }

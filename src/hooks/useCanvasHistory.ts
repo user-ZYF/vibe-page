@@ -25,15 +25,7 @@ export const canvasHistoryApi = {
   canRedo: ref(false),
 };
 
-/**
- * 画布撤销/重做功能
- *
- * 采用「增量 diff/patch」机制实现历史记录管理：
- * - 仅存储相邻状态之间的差异（patch），而非全量快照，大幅减少冗余数据
- * - 数组元素按 id 匹配（jsondiffpatch objectHash），元素移动/重排只产生极小 diff
- *
- * 优化：debouncedRecord 中判断 isUndoRedoing 状态，避免撤销重做引起的数据变化触发循环记录
- */
+/** 画布撤销/重做功能 */
 export function useCanvasHistory<T>(options: UseCanvasHistoryOptions<T>) {
   // jsondiffpatch 实例，按元素 id 匹配数组节点，开启移动检测
   const diffpatcher = create({

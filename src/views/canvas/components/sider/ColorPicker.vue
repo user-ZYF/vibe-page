@@ -54,12 +54,7 @@ const canvasStore = useCanvasStore();
 /** 取色面板是否打开 */
 const isOpen = ref(false);
 
-/**
- * 面板开关联动 store 计数
- * 打开期间 StylePanel 挂起规则回读重建：拖拽取色时每帧都会写回规则，
- * 重建引发的重渲染会卸载取色器 DOM，导致其遗留的拖拽监听器读到空引用；
- * 使用计数而非布尔标记，避免多个取色器实例互相清除状态
- */
+/** 面板开关联动 store 计数 */
 watch(isOpen, (open) => {
   canvasStore.colorPickerOpenCount = Math.max(0, canvasStore.colorPickerOpenCount + (open ? 1 : -1));
 });

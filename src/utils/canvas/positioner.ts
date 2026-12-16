@@ -233,15 +233,7 @@ export class Positioner {
   }
 
 
-  /**
-   * 判定元素的布局模式与主轴方向：
-   * 1. absolute/fixed 定位 → 自由定位（完全脱离文档流，不影响兄弟布局）
-   * 2. 父容器是 flex / inline-flex → 按 flex-direction 判定主轴方向与是否反向（float 对 flex/grid 子项无效）
-   * 3. 父容器是 grid / inline-grid → 横向（二维布局按行处理）
-   * 4. 自身浮动 → 横向（float 占据布局空间，成行排列并换行；float:right 为反向排列）
-   * 5. 自身 display 是纵向流类型（block/表格行/列表项等）→ 纵向
-   * 6. 其余（inline 系列/表格单元格等）→ 横向
-   */
+  /** 判定元素的布局模式与主轴方向 */
   private classifyElementMode(
     style: CSSStyleDeclaration,
     parentStyle: CSSStyleDeclaration

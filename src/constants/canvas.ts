@@ -296,10 +296,7 @@ export const TAG_CONSTRAINTS: Readonly<Record<string, TagConstraints>> = {
   tr: { directIncludeTags: ['td', 'th'], directParentTags: ['table', 'thead', 'tbody', 'tfoot'] },
   ul: { directIncludeTags: ['li'] },
 
-  /**
-   * 直接父元素结构约束（元素仅允许作为指定标签的直接子元素）
-   * 注：dt/dd 的 div 父级按规范仅在 dl 内合法，当前无祖先链校验，做宽松处理
-   */
+  /** 直接父元素结构约束（元素仅允许作为指定标签的直接子元素） */
   col: { directParentTags: ['colgroup'] },
   dd: { directParentTags: ['dl', 'div'] },
   figcaption: { directParentTags: ['figure'] },

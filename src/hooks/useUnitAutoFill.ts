@@ -7,10 +7,7 @@ function isNotEmptyish<T>(value: T | null | undefined): value is T {
 }
 
 /**
- * 对普通对象执行单位自动填充
- *
- * 值不为空且单位为空时，自动填充 px
- *
+ * 对普通对象执行单位自动填充（值不为空且单位为空时填充 px）
  * @param obj 目标对象
  * @param valueKey 值字段名（或数组）
  * @param unitKey 单位字段名
@@ -30,9 +27,6 @@ export function autoFillUnit<T extends Record<string, any>>(
 
 /**
  * 创建单位自动填充的 blur 处理函数
- *
- * 值不为空且单位为空时，自动填充 px
- *
  * @param objRef 响应式对象的 Ref
  * @returns 接受 valueKey / unitKey 的 blur 处理函数
  */
@@ -44,10 +38,6 @@ export function useUnitAutoFill<T extends Record<string, any>>(
 
 /**
  * 创建支持 auto 关键字的 blur 处理函数
- *
- * 值为 auto 时清除单位；值为非数值非 auto 时自动转为 auto 并清除单位；
- * 值为有效数值时执行单位自动填充
- *
  * @param objRef 响应式对象的 Ref
  * @returns 接受 valueKey / unitKey 的 blur 处理函数
  */

@@ -5,11 +5,7 @@ import type { CanvasInnerElementTypeEnum, CanvasInnerElement } from "@/types/can
 import { CanvasElementTypeEnum, DropPositionEnum } from "@/constants/canvas";
 import { findElementInTree } from "@/utils/canvas/tree-traversal";
 
-/**
- * DragEngine 事件协调中心
- * 管理所有拖拽事件的注册与清理
- * 画布和组件面板通过 Pinia 共享拖拽状态，各自管理 DOM 绑定。
- */
+/** DragEngine 事件协调中心 */
 export function useDragEngine() {
   const dragStore = useDragStore();
   const canvasStore = useCanvasStore();

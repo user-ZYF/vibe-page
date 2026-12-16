@@ -412,25 +412,7 @@ export type CanvasInnerElement = CanvasDivElement | CanvasButtonElement | Canvas
 /** 可包含子元素的画布元素 */
 export type CanvasParentElement = CanvasDivElement | CanvasLinkElement | CanvasFormElement | CanvasSpanElement | CanvasUnorderedListElement | CanvasOrderedListElement | CanvasListItemElement | CanvasTableElement | CanvasTableHeadElement | CanvasTableBodyElement | CanvasTableFootElement | CanvasTableRowElement | CanvasTableDataElement | CanvasTableHeaderCellElement | CanvasTableCaptionElement | CanvasTableColGroupElement | CanvasHeaderElement | CanvasFooterElement | CanvasArticleElement | CanvasSectionElement | CanvasAsideElement | CanvasGeneralElement;
 
-/**
- * 元素结构约束（按 HTML 标签名匹配，'#text' 伪标签表示文本节点）
- * 直接子元素约束（父→子方向）：
- * - directIncludeTags：白名单，定义时表示仅允许的直接子元素标签
- * - directExcludeTags：黑名单，定义时表示不允许的直接子元素标签
- *
- * 直接父元素约束（子→父方向）：
- * - directParentTags：白名单，定义时表示该元素仅允许作为这些标签的直接子元素
- *
- * 后代元素约束：
- * - descendantIncludeTags：白名单，定义时表示仅允许的后代标签
- * - descendantExcludeTags：黑名单，定义时表示不允许的后代标签
- *
- * include 与 exclude 组合：
- * 1. 仅 include 定义：只接收 include 中的标签
- * 2. 仅 exclude 定义：只忽略 exclude 中的标签
- * 3. include、exclude 均定义：只接收存在于 include 且不存在于 exclude 中的标签
- * 4. 均未定义：接收所有标签
- */
+/** 元素结构约束（按 HTML 标签名匹配，'#text' 伪标签表示文本节点） */
 export interface TagConstraints {
   /** 允许的直接子元素标签名（仅约束直接子元素） */
   readonly directIncludeTags?: readonly string[];

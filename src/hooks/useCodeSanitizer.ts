@@ -13,12 +13,7 @@ function sanitizeStyleMap(style: Record<string, string>) {
   });
 }
 
-/**
- * 净化元素属性表为额外保留属性
- * 剔除 on* 事件属性与不安全 URL 属性
- * 跳过被类型字段消费的属性（解析时已提升为顶级属性）
- * 丢弃画布托管属性（会发生冲突）
- */
+/** 净化元素属性表为额外保留属性 */
 function sanitizeElement(parsed: ParsedElement, type: CanvasElementTypeEnum) {
   // style元素的内容会视为css代码的一部分，元素本身不进入画布
   if (parsed.tagName === 'style' || BLOCKED_TAGS.has(parsed.tagName)) return null;

@@ -1,9 +1,4 @@
-/**
- * 代码反向解析器
- * 将 HTML + CSS 代码字符串解析回画布元素树与全局 class 样式，与 `codeGenerator` 互为逆操作。
- * HTML 借助浏览器原生 DOMParser 解析，CSS 借助浏览器原生 CSSOM 解析（自动展开简写、处理嵌套 @media）。
- * 不支持的标签/选择器等静默跳过。
- */
+/** 代码反向解析器：将 HTML + CSS 代码字符串解析回画布元素树与全局 class 样式 */
 import type {
   CanvasInnerElement,
   CanvasButtonElement,

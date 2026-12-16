@@ -5,7 +5,7 @@ import { DefaultStyleConfigMap, defaultClassStyleConfig, DEFAULT_CANVAS_STYLE_RU
 import { defineStore } from "pinia";
 import { cloneDeep, isEqual } from "lodash";
 import { Positioner } from "@/utils/canvas/positioner";
-import { createCanvasDataFromParsed, parseCodeToCanvas } from "@/utils/canvas/code-parser";
+import { useCodeParser } from "@/hooks/useCodeParser";
 import { cssToStyleConfig, styleConfigToCss, mergeDeclarations, syncStyleConfigToRules, declarationWins } from "@/utils/canvas/style-converter";
 import { generateId } from "@/utils/id";
 import { StyleRuleTypeEnum } from "@/constants/style";
@@ -578,11 +578,8 @@ export const useCanvasStore = defineStore("canvas", {
      */
     applyParsedCode(html: string, css: string): boolean {
       try {
-        /** 解析得到的元素、样式规则和根元素补丁 */
-        const parsedData = parseCodeToCanvas(html, css, this.root.id);
-        /** 应用根元素补丁后的完整画布数据 */
-        const canvasData = createCanvasDataFromParsed(parsedData, this.root);
-        this.loadCanvasData(canvasData);
+        const { parseCanvasData } = useCodeParser();
+        this.loadCanvasData(parseCanvasData(html, css, this.root));
         return true;
       } catch (error) {
         console.error('[VibePage] 解析代码应用到画布失败:', error);

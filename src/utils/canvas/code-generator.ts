@@ -26,8 +26,8 @@ import { isParentElement } from '@/utils/canvas/tag-constraints';
 import { StyleRuleTypeEnum } from '@/constants/style';
 
 import type { ParsedCssRule } from '@/types/canvas';
-import { sanitizeUrl, sanitizeNavigationUrl, sanitizeAttributeValue, sanitizeCssDeclarationValue, escapeCssLt, isDangerousCssRuleText } from '@/utils/sanitize';
-import { isVoidElement, resolveSafeTagName, resolveHeadingTag } from '@/utils/canvas/html-parser';
+import { sanitizeUrl, sanitizeNavigationUrl, sanitizeAttributeValue, sanitizeCssDeclarationValue, escapeCssLt, isDangerousCssRuleText, resolveSafeTagName } from '@/utils/sanitize';
+import { isVoidElement, resolveHeadingTag } from '@/utils/canvas/html-parser';
 
 /**
  * 转义 HTML 属性值特殊字符（需转义引号防止属性注入）

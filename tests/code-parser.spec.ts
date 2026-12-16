@@ -1,9 +1,30 @@
 import { describe, it, expect } from 'vitest';
-import { parseCodeToCanvas } from '@/utils/canvas/code-parser';
+import { useCodeParser } from '@/hooks/useCodeParser';
 import { generateCss, generateHtml } from '@/utils/canvas/code-generator';
 import { CanvasElementTypeEnum, HeadingLevelEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
 import type { CanvasDivElement, CanvasGeneralElement, CanvasRootElement } from '@/types/canvas';
+
+const { parseCodeToCanvas, parseCanvasData } = useCodeParser();
+
+describe('parseCanvasData', () => {
+  it('多次解析独立应用根元素补丁，不修改传入的画布', () => {
+    const root: CanvasRootElement = {
+      id: 'original',
+      type: CanvasElementTypeEnum.ROOT,
+      classes: [{ name: 'old', enabled: true }],
+      children: [],
+    };
+    const page = parseCanvasData('<body id="page" class="new"><div></div></body>', '', root);
+    const fragment = parseCanvasData('<p>文本</p>', '', root);
+
+    expect(page.root.id).toBe('page');
+    expect(page.root.classes).toEqual([{ name: 'new', enabled: true }]);
+    expect(fragment.root.id).toBe('original');
+    expect(fragment.root.classes).toEqual([{ name: 'old', enabled: true }]);
+    expect(root.children).toEqual([]);
+  });
+});
 
 describe('parseCodeToCanvas', () => {
   it('解析常见标签为对应画布元素', () => {

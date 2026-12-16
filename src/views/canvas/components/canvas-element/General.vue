@@ -13,9 +13,7 @@ import { CanvasElementComponentMap } from './index';
 import { useCanvasInteraction } from '@/hooks/useCanvasInteraction';
 import { useDragConnector } from '@/hooks/useDragConnector';
 import { useElementVisibility } from '@/hooks/useElementVisibility';
-import { sanitizeAttributeValue } from '@/utils/sanitize';
-import { resolveSafeTagName } from '@/utils/canvas/html-parser';
-import { CANVAS_MANAGED_ATTRIBUTES } from '@/constants/html';
+import { resolveSafeTagName, sanitizeAttributes } from '@/utils/sanitize';
 
 const data = defineModel<CanvasGeneralElement>("data", {
   required: true
@@ -30,15 +28,7 @@ const tag = computed(() => resolveSafeTagName(data.value.tagName));
 const classes = useElementClasses(data);
 
 /** 透传到 DOM 的额外保留属性：剔除画布托管属性与 on* 事件属性、URL 类属性经协议校验 */
-const attrs = computed(() => {
-  const result: Record<string, string> = {};
-  Object.entries(data.value.extraAttrs ?? {}).forEach(([name, value]) => {
-    if (CANVAS_MANAGED_ATTRIBUTES.has(name.toLowerCase())) return;
-    const safeValue = sanitizeAttributeValue(name, value);
-    if (safeValue !== null) result[name] = safeValue;
-  });
-  return result;
-});
+const attrs = computed(() => sanitizeAttributes(data.value.extraAttrs ?? {}));
 
 /** 通用元素 DOM 引用 */
 const generalEl = ref<HTMLElement>();

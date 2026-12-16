@@ -17,8 +17,43 @@ import {
   DANGEROUS_DATA_MIME_PREFIX,
   SPACE_SEPARATOR_REGEX,
 } from '@/constants/sanitize';
-import { ATTR_NAME_REGEX } from '@/constants/html';
+import {
+  ATTR_NAME_REGEX,
+  BLOCKED_TAGS,
+  CANVAS_MANAGED_ATTRIBUTES,
+  GENERAL_FALLBACK_TAG_NAME,
+  RAW_TEXT_ELEMENTS,
+  TAG_NAME_REGEX,
+} from '@/constants/html';
 import { parseSrcset, stringifySrcset } from 'srcset';
+
+/** 判断字符串是否为合法 HTML 标签名 */
+export function isValidTagName(tagName: string): boolean {
+  return TAG_NAME_REGEX.test(tagName);
+}
+
+/** 判断标签名是否允许出现在画布（大小写不敏感，统一按小写判定；危险标签与原始文本标签不允许） */
+export function isAllowedTagName(tagName: string): boolean {
+  const tag = tagName.toLowerCase();
+  return isValidTagName(tag) && !BLOCKED_TAGS.has(tag) && !RAW_TEXT_ELEMENTS.has(tag);
+}
+
+/** 解析可用于渲染/生成的标签名：不允许的标签名回退为通用兜底标签，返回值一律为小写 */
+export function resolveSafeTagName(tagName: string): string {
+  const tag = tagName.toLowerCase();
+  return isAllowedTagName(tag) ? tag : GENERAL_FALLBACK_TAG_NAME;
+}
+
+/** 导入和通用元素渲染共用的属性过滤，保留空字符串形式的布尔属性。 */
+export function sanitizeAttributes(attributes: Record<string, string>): Record<string, string> {
+  const result: Record<string, string> = {};
+  Object.entries(attributes).forEach(([name, value]) => {
+    if (CANVAS_MANAGED_ATTRIBUTES.has(name.toLowerCase())) return;
+    const safeValue = sanitizeAttributeValue(name, value);
+    if (safeValue !== null) result[name] = safeValue;
+  });
+  return result;
+}
 
 /**
  * 按浏览器地址解析规则解析 URL，解析失败返回 null

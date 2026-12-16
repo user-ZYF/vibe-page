@@ -5,7 +5,7 @@
  * 已知取舍：纯空白文本节点会被丢弃、文本内容会去除首尾空白，
  */
 
-import { VOID_ELEMENTS, RAW_TEXT_ELEMENTS, BLOCKED_TAGS, GENERAL_FALLBACK_TAG_NAME, TAG_NAME_REGEX } from '@/constants/html';
+import { VOID_ELEMENTS } from '@/constants/html';
 import { HeadingLevelEnum } from '@/constants/canvas';
 
 /** 解析后的元素节点描述 */
@@ -31,23 +31,6 @@ export interface ParsedElement {
 /** 判断标签是否为自闭合元素 */
 export function isVoidElement(tagName: string): boolean {
   return VOID_ELEMENTS.has(tagName.toLowerCase());
-}
-
-/** 判断字符串是否为合法 HTML 标签名 */
-export function isValidTagName(tagName: string): boolean {
-  return TAG_NAME_REGEX.test(tagName);
-}
-
-/** 判断标签名是否允许出现在画布（大小写不敏感，统一按小写判定；危险标签与原始文本标签不允许） */
-export function isAllowedTagName(tagName: string): boolean {
-  const tag = tagName.toLowerCase();
-  return isValidTagName(tag) && !BLOCKED_TAGS.has(tag) && !RAW_TEXT_ELEMENTS.has(tag);
-}
-
-/** 解析可用于渲染/生成的标签名：不允许的标签名回退为通用兜底标签，返回值一律为小写 */
-export function resolveSafeTagName(tagName: string): string {
-  const tag = tagName.toLowerCase();
-  return isAllowedTagName(tag) ? tag : GENERAL_FALLBACK_TAG_NAME;
 }
 
 /** 解析标题元素标签名：level 为枚举范围外脏数据时回退 h1，避免生成 h0/hNaN/h2.5 等非法标签 */

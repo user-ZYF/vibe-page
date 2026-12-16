@@ -41,14 +41,15 @@ import {
   StyleRuleTypeEnum,
   CSS_NAME_REGEX,
 } from '@/constants/style'
-import { parseHtmlDocument, resolveSafeTagName, type ParsedElement } from '@/utils/canvas/html-parser'
-import { BLOCKED_TAGS, TAG_TO_TYPE, LINK_TARGET_ATTR_MAP, SCOPE_ATTR_MAP, CONSUMED_ATTRIBUTES, CANVAS_MANAGED_ATTRIBUTES } from '@/constants/html'
-import { parseCss } from '@/utils/canvas/css-parser'
-import { sanitizeUrl, sanitizeNavigationUrl, sanitizeCssUrl, sanitizeAttributeValue } from '@/utils/sanitize'
+import type { ParsedDocument, ParsedElement } from '@/utils/canvas/html-parser'
+import { TAG_TO_TYPE, LINK_TARGET_ATTR_MAP, SCOPE_ATTR_MAP } from '@/constants/html'
+import { useCodeSanitizer } from '@/hooks/useCodeSanitizer'
 import { generateId } from '@/utils/id'
 import { styleConfigToCss, declarationWins, enumValue } from '@/utils/canvas/style-converter'
 import { isParentElement, normalizeChildren } from '@/utils/canvas/tag-constraints'
-import type { CanvasRootElement, CanvasStorageData, ParsedCssRule, ElementClass } from '@/types/canvas'
+import type { ParsedCssRule, ElementClass } from '@/types/canvas'
+
+const { sanitizeElement, sanitizeStyleMap } = useCodeSanitizer();
 
 /** 根元素（body 标签）属性补丁 */
 export interface ParsedRootPatch {
@@ -66,28 +67,6 @@ export interface ParsedCanvasData {
   styleRules: ParsedCssRule[]
   /** 根元素（body 标签）属性补丁；输入未携带 body 标签信息时为 null（根元素保持现状） */
   rootPatch: ParsedRootPatch | null
-}
-
-/** 根据代码解析结果创建画布数据（body 标签声明的 id/class 会覆盖当前根元素对应属性） */
-export function createCanvasDataFromParsed(
-  parsed: ParsedCanvasData,
-  currentRoot: CanvasRootElement
-): CanvasStorageData {
-  /** 应用解析结果后的根元素 */
-  const root: CanvasRootElement = {
-    ...currentRoot,
-    children: parsed.children,
-  }
-
-  if (parsed.rootPatch) {
-    root.id = parsed.rootPatch.id
-    root.classes = parsed.rootPatch.classes
-  }
-
-  return {
-    root,
-    styleRules: parsed.styleRules,
-  }
 }
 
 /** 简单选择器规则查找表 */
@@ -129,13 +108,6 @@ function dedupeDeclarations(
   }
 }
 
-/** 净化样式声明表中的 url() 地址（就地修改，不安全协议替换为空 url()） */
-function sanitizeStyleMap(style: Record<string, string>) {
-  Object.keys(style).forEach((prop) => {
-    style[prop] = sanitizeCssUrl(style[prop])
-  })
-}
-
 /** 将行内 style 声明合并进元素 #id 的最后一条规则 */
 function mergeInlineStyleIntoIdRule(
   selector: string,
@@ -175,25 +147,6 @@ function resolveElementType(parsed: ParsedElement): CanvasElementTypeEnum | unde
   return TAG_TO_TYPE[parsed.tagName]
 }
 
-/**
- * 净化元素属性表为额外保留属性
- * 剔除 on* 事件属性与不安全 URL 属性
- * 跳过被类型字段消费的属性（解析时已提升为顶级属性）
- * 丢弃画布托管属性（会发生冲突）
- */
-function pickExtraAttributes(attributes: Record<string, string>, type: CanvasElementTypeEnum): Record<string, string> {
-  const consumed = CONSUMED_ATTRIBUTES[type]
-  const result: Record<string, string> = {}
-  Object.entries(attributes).forEach(([name, value]) => {
-    const lowerName = name.toLowerCase()
-    if (consumed?.includes(lowerName)) return
-    if (CANVAS_MANAGED_ATTRIBUTES.has(lowerName)) return
-    const safe = sanitizeAttributeValue(name, value)
-    if (safe !== null) result[name] = safe
-  })
-  return result
-}
-
 /** 解析元素 id：合法且未被占用时保留原 id，否则使用回退值（默认生成新 id），并登记占用 */
 function resolveElementId(rawId: string, usedIds: Set<string>, fallbackId?: string): string {
   const id = CSS_NAME_REGEX.test(rawId) && !usedIds.has(rawId) ? rawId : (fallbackId ?? generateId())
@@ -207,7 +160,7 @@ function buildClasses(classes: string[]): ElementClass[] {
 }
 
 /** 生成元素基础属性（含净化后的额外保留属性，空表不挂载避免冗余字段） */
-function buildBase(parsed: ParsedElement, type: CanvasElementTypeEnum, usedIds: Set<string>) {
+function buildBase(parsed: ParsedElement, type: CanvasElementTypeEnum, usedIds: Set<string>, extraAttrs?: Record<string, string>) {
   const base = {
     // id重复或不存在时，自动生成新id
     id: resolveElementId(parsed.id, usedIds),
@@ -215,8 +168,7 @@ function buildBase(parsed: ParsedElement, type: CanvasElementTypeEnum, usedIds: 
     classes: buildClasses(parsed.classes),
     alias: CanvasElementLabelMap[type]
   }
-  const extraAttrs = pickExtraAttributes(parsed.attributes, type)
-  return Object.keys(extraAttrs).length > 0 ? { ...base, extraAttrs } : base
+  return extraAttrs && Object.keys(extraAttrs).length > 0 ? { ...base, extraAttrs } : base
 }
 
 /** 解析单个 ParsedElement 为画布元素 */
@@ -232,25 +184,22 @@ function buildElement(
     return { ...base, text: parsed.textContent.trim() } as CanvasTextElement
   }
 
-  const type = resolveElementType(parsed)
+  const type = resolveElementType(parsed) ?? CanvasElementTypeEnum.GENERAL;
+  const element = sanitizeElement(parsed, type);
+  if (!element) return null;
+  const { attrs, extraAttrs, tagName } = element;
+  const base = buildBase(parsed, type, usedIds, extraAttrs);
 
-  if (type === undefined) {
-    // style元素的内容会视为css代码的一部分，元素本身不进入画布
-    if (parsed.tagName === 'style') return null
-    if (BLOCKED_TAGS.has(parsed.tagName)) return null
-    const base = buildBase(parsed, CanvasElementTypeEnum.GENERAL, usedIds)
+  if (type === CanvasElementTypeEnum.GENERAL) {
     // 行内样式转移（与已知元素一致，合并进 #id 规则）
     mergeInlineStyleIntoIdRule(`#${base.id}`, parsed.style, styleRules, ruleMap)
     return {
       ...base,
       alias: parsed.tagName,
-      tagName: resolveSafeTagName(parsed.tagName),
+      tagName,
       children: buildChildren(parsed.children, usedIds, styleRules, ruleMap)
     } as CanvasGeneralElement
   }
-
-  const base = buildBase(parsed, type, usedIds)
-  const attrs = parsed.attributes
 
   // 行内样式转移
   mergeInlineStyleIntoIdRule(`#${base.id}`, parsed.style, styleRules, ruleMap)
@@ -272,11 +221,11 @@ function buildElement(
     case CanvasElementTypeEnum.PARAGRAPH:
       return { ...base, text: extractText(parsed) } as CanvasParagraphElement
     case CanvasElementTypeEnum.IMAGE:
-      return { ...base, src: sanitizeUrl(attrs.src ?? ''), title: attrs.alt ?? '' } as CanvasImageElement
+      return { ...base, src: attrs.src ?? '', title: attrs.alt ?? '' } as CanvasImageElement
     case CanvasElementTypeEnum.LINK: {
       const el = {
         ...base,
-        href: sanitizeNavigationUrl(attrs.href ?? ''),
+        href: attrs.href ?? '',
         children: buildChildren(parsed.children, usedIds, styleRules, ruleMap)
       } as CanvasLinkElement
       const target = attrs.target ? LINK_TARGET_ATTR_MAP[attrs.target] : undefined
@@ -319,16 +268,16 @@ function buildElement(
         disabled: 'disabled' in attrs
       } as CanvasCheckboxElement
     case CanvasElementTypeEnum.VIDEO:
-      return { ...base, src: sanitizeUrl(attrs.src ?? ''), controls: 'controls' in attrs, autoplay: 'autoplay' in attrs, muted: 'muted' in attrs, loop: 'loop' in attrs } as CanvasVideoElement
+      return { ...base, src: attrs.src ?? '', controls: 'controls' in attrs, autoplay: 'autoplay' in attrs, muted: 'muted' in attrs, loop: 'loop' in attrs } as CanvasVideoElement
     case CanvasElementTypeEnum.AUDIO:
-      return { ...base, src: sanitizeUrl(attrs.src ?? ''), controls: 'controls' in attrs, autoplay: 'autoplay' in attrs, muted: 'muted' in attrs, loop: 'loop' in attrs } as CanvasAudioElement
+      return { ...base, src: attrs.src ?? '', controls: 'controls' in attrs, autoplay: 'autoplay' in attrs, muted: 'muted' in attrs, loop: 'loop' in attrs } as CanvasAudioElement
     case CanvasElementTypeEnum.LABEL:
       return { ...base, text: extractText(parsed), for: attrs.for } as CanvasLabelElement
     case CanvasElementTypeEnum.FORM: {
       const method = enumValue(attrs.method, FormMethodEnum) ?? FormMethodEnum.GET;
       const el = {
         ...base,
-        action: sanitizeNavigationUrl(attrs.action ?? ''),
+        action: attrs.action ?? '',
         method,
         children: buildChildren(parsed.children, usedIds, styleRules, ruleMap)
       } as CanvasFormElement
@@ -436,47 +385,25 @@ function buildRootPatch(
   return { id, classes: buildClasses(body.classes) }
 }
 
-/**
- * 将 HTML + CSS 代码解析为画布数据
- * @param html HTML 字符串
- * @param css CSS 字符串
- * @param rootId 当前画布根元素 id，作为 body 标签未声明合法 id 时的回退值
- * @returns 画布元素列表、全局样式规则与根元素属性补丁
- */
-export function parseCodeToCanvas(html: string, css: string, rootId?: string): ParsedCanvasData {
+/** 将解析后的文档和净化后的样式规则映射为画布结构。 */
+export function buildParsedCanvas(
+  { body, children: parsedElements }: ParsedDocument,
+  rules: ParsedCssRule[],
+  rootId?: string
+): ParsedCanvasData {
   // 样式规则列表
   const styleRules: ParsedCssRule[] = []
   // 选择器的最后一次规则定义，用于解析html时注入元素的行内style声明
   const ruleMap: SimpleRuleMap = new Map()
 
-  // 将一段 CSS 文本并入样式规则清单（style 元素内嵌样式与用户输入 CSS 共用同一管线）
-  function pushCssRules(cssText: string) {
-    parseCss(cssText).forEach(({ type, selector, style, ruleBlockText }) => {
-      if (type !== StyleRuleTypeEnum.EDITABLE) {
-        if (!ruleBlockText) return
-        styleRules.push({ type, selector, style: {}, ruleBlockText: sanitizeCssUrl(ruleBlockText) })
-        return;
-      }
-      // 声明中的 url() 地址经协议校验，防止 javascript:/file: 等危险协议进入画布样式
-      sanitizeStyleMap(style)
+  for (const rule of rules) {
+    if (rule.type === StyleRuleTypeEnum.EDITABLE) {
       // 声明覆盖
-      dedupeDeclarations(selector, style, styleRules)
-      const rule: ParsedCssRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...style } }
-      styleRules.push(rule)
-      ruleMap.set(selector, rule)
-    })
+      dedupeDeclarations(rule.selector, rule.style, styleRules);
+      ruleMap.set(rule.selector, rule);
+    }
+    styleRules.push(rule);
   }
-
-  // 解析 HTML 并构建元素树（buildElement 会合并行内 style 到最后一条同名 #id 规则，或为新元素创建 #id 规则）
-  const { body, children: parsedElements, styleBlocks } = parseHtmlDocument(html)
-
-  // 用户输入 CSS 先并入清单；style 元素内嵌样式排在其后，级联胜出
-  pushCssRules(css)
-  styleBlocks.forEach(({ css: blockCss, media }) => {
-    // media 属性剔除会破坏 @media 语法结构的字符，防止 CSS 注入逃逸
-    const mediaText = media.replace(/[{};]/g, '').trim()
-    pushCssRules(mediaText ? `@media ${mediaText} {\n${blockCss}\n}` : blockCss)
-  })
   const usedIds = new Set<string>()
   // 按结构约束修剪导入的元素树，剔除非法嵌套（DOMParser 只修解析级问题，内容模型违规如游离 li 会保留）
   const children = normalizeChildren(

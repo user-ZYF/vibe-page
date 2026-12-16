@@ -1,5 +1,5 @@
 import { createEmptyCanvasData } from '@/store/modules/canvas';
-import { createCanvasDataFromParsed, parseCodeToCanvas } from '@/utils/canvas/code-parser';
+import { useCodeParser } from '@/hooks/useCodeParser';
 import type { CanvasStorageData } from '@/types/canvas';
 
 /** HTML 文件扩展名匹配规则 */
@@ -22,10 +22,6 @@ export function resolveCanvasTitleFromFileName(fileName: string): string {
 
 /** 解析html代码为画布数据 */
 export function createCanvasDataFromHtml(html: string): CanvasStorageData {
-  const emptyData = createEmptyCanvasData();
-  /** 解析得到的元素、样式规则和根元素补丁 */
-  const parsedData = parseCodeToCanvas(html, '', emptyData.root.id);
-  /** 应用根元素补丁后的完整画布数据 */
-  const canvasData = createCanvasDataFromParsed(parsedData, emptyData.root);
-  return canvasData;
+  const { parseCanvasData } = useCodeParser();
+  return parseCanvasData(html, '', createEmptyCanvasData().root);
 }

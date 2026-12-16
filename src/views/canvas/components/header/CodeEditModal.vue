@@ -72,23 +72,31 @@ const open = defineModel<boolean>('open', { required: true })
 
 const canvasStore = useCanvasStore()
 const { root, styleRules } = storeToRefs(canvasStore)
-const { htmlCode: generatedHtml, cssCode: generatedCss } = useCodeGenerator(root, styleRules)
+const { generate } = useCodeGenerator(root, styleRules)
+
+/** 弹窗打开时生成的 HTML 代码快照，作为改动对比基准 */
+const generatedHtml = ref('')
+/** 弹窗打开时生成的 CSS 代码快照，作为改动对比基准 */
+const generatedCss = ref('')
 
 /** HTML 代码（可编辑） */
 const htmlCode = ref('')
 /** CSS 代码（可编辑） */
 const cssCode = ref('')
 
-/** 编辑后的代码相对画布生成代码是否有改动 */
+/** 编辑后的代码相对打开时生成的代码是否有改动 */
 const isCodeChanged = computed(
   () => htmlCode.value !== generatedHtml.value || cssCode.value !== generatedCss.value
 )
 
-/** 弹窗打开时同步最新生成代码，作为编辑初始值 */
+/** 弹窗打开时生成一次代码快照，作为编辑初始值 */
 watch(open, (visible) => {
   if (visible) {
-    htmlCode.value = generatedHtml.value
-    cssCode.value = generatedCss.value
+    const { html, css } = generate()
+    generatedHtml.value = html
+    generatedCss.value = css
+    htmlCode.value = html
+    cssCode.value = css
   }
 })
 

@@ -28,20 +28,19 @@ function mkButton(id: string, text: string): CanvasButtonElement {
 }
 
 describe('useCodeGenerator', () => {
-  it('不依赖 Pinia，替换传入的根元素和样式规则后更新生成结果', () => {
+  it('不依赖 Pinia，仅在调用 generate 时按当前画布状态生成快照', () => {
     const root = shallowRef(mkRoot());
     const styleRules = shallowRef<ParsedCssRule[]>([]);
-    const { htmlCode, cssCode, fullCode } = useCodeGenerator(root, styleRules);
+    const { generate } = useCodeGenerator(root, styleRules);
 
-    expect(htmlCode.value).not.toContain('<button');
-    expect(cssCode.value).toBe('');
-    expect(fullCode.value.css).toBe('');
+    expect(generate().html).not.toContain('<button');
+    expect(generate().css).toBe('');
 
     root.value = mkRoot([mkButton('save', '保存')]);
     styleRules.value = [{ type: StyleRuleTypeEnum.EDITABLE, selector: '#save', style: { color: 'red' } }];
-    expect(htmlCode.value).toContain('保存');
-    expect(cssCode.value).toContain('#save');
-    expect(fullCode.value).toEqual({ html: htmlCode.value, css: cssCode.value });
+    const { html, css } = generate();
+    expect(html).toContain('保存');
+    expect(css).toContain('#save');
   });
 });
 

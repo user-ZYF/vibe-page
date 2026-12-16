@@ -1,16 +1,15 @@
-import { computed } from 'vue';
-import { storeToRefs } from 'pinia';
-import { useCanvasStore } from '@/store/modules/canvas';
+import { computed, type Ref } from 'vue';
+import type { CanvasRootElement, ParsedCssRule } from '@/types/canvas';
 import { generateHtml, generateCss, generateCode } from '@/utils/canvas/code-generator';
 
 /**
  * 响应式代码生成 composable
  * 监听画布元素变化，实时生成 HTML、CSS 和 JS 代码
  */
-export function useCodeGenerator() {
-  const canvasStore = useCanvasStore();
-  const { root, styleRules } = storeToRefs(canvasStore);
-
+export function useCodeGenerator(
+  root: Readonly<Ref<CanvasRootElement>>,
+  styleRules: Readonly<Ref<ParsedCssRule[]>>,
+) {
   /** 生成的 HTML 代码 */
   const htmlCode = computed(() => generateHtml(root.value));
 

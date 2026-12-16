@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { shallowRef } from 'vue';
+import { useCodeGenerator } from '@/hooks/useCodeGenerator';
 import { generateHtml, generateCss } from '@/utils/canvas/code-generator';
 import { ButtonTypeEnum, CanvasElementTypeEnum, FormMethodEnum, HeadingLevelEnum, LinkTargetEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
@@ -24,6 +26,24 @@ function mkRoot(children: CanvasInnerElement[] = []): CanvasRootElement {
 function mkButton(id: string, text: string): CanvasButtonElement {
   return { id, type: CanvasElementTypeEnum.BUTTON, classes: [], text, buttonType: ButtonTypeEnum.BUTTON, disabled: false };
 }
+
+describe('useCodeGenerator', () => {
+  it('不依赖 Pinia，替换传入的根元素和样式规则后更新生成结果', () => {
+    const root = shallowRef(mkRoot());
+    const styleRules = shallowRef<ParsedCssRule[]>([]);
+    const { htmlCode, cssCode, fullCode } = useCodeGenerator(root, styleRules);
+
+    expect(htmlCode.value).not.toContain('<button');
+    expect(cssCode.value).toBe('');
+    expect(fullCode.value.css).toBe('');
+
+    root.value = mkRoot([mkButton('save', '保存')]);
+    styleRules.value = [{ type: StyleRuleTypeEnum.EDITABLE, selector: '#save', style: { color: 'red' } }];
+    expect(htmlCode.value).toContain('保存');
+    expect(cssCode.value).toContain('#save');
+    expect(fullCode.value).toEqual({ html: htmlCode.value, css: cssCode.value });
+  });
+});
 
 /** 构造标题元素 */
 function mkHeading(id: string, level: HeadingLevelEnum): CanvasHeadingElement {

@@ -53,6 +53,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { message } from 'ant-design-vue'
 import { useClipboard } from '@vueuse/core'
 import { CopyOutlined, DownloadOutlined, SyncOutlined } from '@ant-design/icons-vue'
@@ -70,7 +71,8 @@ defineOptions({
 const open = defineModel<boolean>('open', { required: true })
 
 const canvasStore = useCanvasStore()
-const { htmlCode: generatedHtml, cssCode: generatedCss } = useCodeGenerator()
+const { root, styleRules } = storeToRefs(canvasStore)
+const { htmlCode: generatedHtml, cssCode: generatedCss } = useCodeGenerator(root, styleRules)
 
 /** HTML 代码（可编辑） */
 const htmlCode = ref('')

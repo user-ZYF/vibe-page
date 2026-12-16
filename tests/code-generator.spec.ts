@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { generateHtml, generateCss } from '@/utils/code-generator';
-import { ButtonTypeEnum, CanvasElementTypeEnum, FormMethodEnum, HeadingLevelEnum, LinkTargetEnum } from '@/constants/home';
+import { generateHtml, generateCss } from '@/utils/canvas/code-generator';
+import { ButtonTypeEnum, CanvasElementTypeEnum, FormMethodEnum, HeadingLevelEnum, LinkTargetEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
 import type {
   CanvasButtonElement,
@@ -13,7 +13,7 @@ import type {
   CanvasRootElement,
   ParsedCssRule,
   CanvasTextElement,
-} from '@/views/Canvas/types';
+} from '@/types/canvas';
 
 /** 构造根元素 */
 function mkRoot(children: CanvasInnerElement[] = []): CanvasRootElement {

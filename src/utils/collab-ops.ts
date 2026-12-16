@@ -1,7 +1,7 @@
 import { cloneDeep, isEqual } from 'lodash'
-import type { CanvasStorageData, CanvasElement, CanvasInnerElement, CanvasRootElement, ParsedCssRule, ElementPosition, MergedStyleRule } from '@/views/Canvas/types'
-import { isParentElement } from '@/views/Canvas/tag-constraints'
-import { findElementInList, findElementInTree, forEachElementInList } from '@/utils/tree-traversal'
+import type { CanvasStorageData, CanvasElement, CanvasInnerElement, CanvasRootElement, ParsedCssRule, ElementPosition, MergedStyleRule } from '@/types/canvas'
+import { isParentElement } from '@/utils/canvas/tag-constraints'
+import { findElementInList, findElementInTree, forEachElementInList } from '@/utils/canvas/tree-traversal'
 import { StyleRuleTypeEnum } from '@/constants/style'
 import type { CollabOp, FilterLocalOpsResult, RebaseLocalOpsResult } from '@/api/model/collab'
 import { CollabOpTypeEnum as OpType } from '@/constants/collab'
@@ -102,23 +102,92 @@ function collectSubtreeIds(el: CanvasElement, ids = new Set<string>()): Set<stri
   return ids
 }
 
+/** excludeSentOps 的返回结果 */
+export interface ExcludeSentOpsResult {
+  /** 剔除已发送操作后的远程操作列表 */
+  remoteOps: CollabOp[]
+  /** 剔除已在远程生效部分后的本地操作列表 */
+  localOps: CollabOp[]
+}
+
 /**
- * 从操作列表中剔除已发送操作
- * @param ops 完整操作列表
- * @param sentOps 已发送的操作列表
- * @returns 剔除后的操作列表
+ * 剔除已发送操作：从远程操作中移除已被应用的部分，同时从本地操作中剔除已生效的部分
+ * @param remoteOps 断线期间的远程操作列表
+ * @param sentOps 已发送但未确认的操作列表
+ * @param localOps 本地操作列表（可选，传入后同步剔除已生效部分）
  */
 export function excludeSentOps(
-  ops: CollabOp[],
-  sentOps: CollabOp[]
-): CollabOp[] {
+  remoteOps: CollabOp[],
+  sentOps: CollabOp[],
+  localOps: CollabOp[] = []
+): ExcludeSentOpsResult {
   const sent = [...sentOps]
-  return ops.filter((op) => {
+  // 已发送操作中在 remoteOps 里匹配到的部分，即已被远程应用
+  const applied: CollabOp[] = []
+  const remainRemoteOps = remoteOps.filter((op) => {
     const index = sent.findIndex((item) => isEqual(item, op))
     if (index < 0) return true
-    sent.splice(index, 1)
+    applied.push(sent.splice(index, 1)[0])
     return false
   })
+  return { remoteOps: remainRemoteOps, localOps: subtractAppliedOps(localOps, applied) }
+}
+
+/**
+ * 从本地操作中剔除已被远程应用的部分
+ */
+function subtractAppliedOps(
+  localOps: CollabOp[],
+  appliedOps: CollabOp[]
+): CollabOp[] {
+  return localOps
+    .map((op): CollabOp | null => {
+      switch (op.type) {
+        case OpType.UPDATE: {
+          const props = { ...op.props }
+          for (const applied of appliedOps) {
+            if (applied.type !== OpType.UPDATE || applied.id !== op.id) continue
+            for (const [key, value] of Object.entries(applied.props)) {
+              // 字段当前值与已发送值相同，说明远程上已是该值，无需再提交
+              if (key in props && isEqual(props[key], value)) delete props[key]
+            }
+          }
+          return Object.keys(props).length ? { ...op, props } : null
+        }
+        case OpType.STYLE_SET: {
+          const style = op.style ? { ...op.style } : undefined
+          let bothDeleted = false
+          let remoteDeleted = false
+          for (const applied of appliedOps) {
+            if (applied.type !== OpType.STYLE_SET) continue
+            if (
+              styleRuleKey(applied.ruleType, applied.selector, applied.ruleBlockText) !==
+              styleRuleKey(op.ruleType, op.selector, op.ruleBlockText)
+            ) continue
+            if (!applied.style) {
+              // 远程已删除整条规则
+              if (!op.style) bothDeleted = true
+              else remoteDeleted = true
+              continue
+            }
+            if (!style) continue
+            for (const [key, value] of Object.entries(applied.style)) {
+              if (key in style && isEqual(style[key], value)) delete style[key]
+            }
+          }
+          // 本地与远程都删除了整条规则，无需再提交
+          if (bothDeleted) return null
+          // 远程已删除整条规则时，本地的修改必须整项重发（应用时按新增规则处理）
+          if (remoteDeleted) return op
+          if (!op.style) return op
+          return style && Object.keys(style).length ? { ...op, style } : null
+        }
+        default:
+          // ADD / REMOVE 等结构性操作整项比对
+          return appliedOps.some((applied) => isEqual(applied, op)) ? null : op
+      }
+    })
+    .filter((op): op is CollabOp => op !== null)
 }
 
 /**
@@ -493,10 +562,14 @@ export function rebaseLocalOps(
   const localOps = deriveOps(localBaseData, localCanvasData)
   // 远程基准-本地基准=（断线期间的）远程操作列表
   const remoteOps = deriveOps(localBaseData, remoteBaseData);
-  // 远程基准-本地已发送但未确认的操作=纯粹的远程操作列表
-  const remainRemoteOps = excludeSentOps(remoteOps, sentLocalOps);
+  // 远程列表去掉被应用的部分，本地列表去掉已生效的部分
+  const { remoteOps: remainRemoteOps, localOps: remainLocalOps } = excludeSentOps(
+    remoteOps,
+    sentLocalOps,
+    localOps
+  );
   // 过滤掉本地操作中和远程操作相冲突的部分
-  const { ops, dropped } = filterLocalOps(localOps, remainRemoteOps, localBaseData, remoteBaseData);
+  const { ops, dropped } = filterLocalOps(remainLocalOps, remainRemoteOps, localBaseData, remoteBaseData);
   const canvasData = ops.length ? applyOps(remoteBaseData, ops) : cloneDeep(remoteBaseData)
   return { canvasData, ops, dropped }
 }

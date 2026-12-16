@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cloneDeep } from 'lodash';
-import type { CanvasInnerElement, CanvasStorageData } from '@/views/Canvas/types';
-import { CanvasElementTypeEnum } from '@/constants/home';
+import type { CanvasInnerElement, CanvasStorageData } from '@/types/canvas';
+import { CanvasElementTypeEnum } from '@/constants/canvas';
 import { deriveOps, applyOps, filterLocalOps, rebaseLocalOps, excludeSentOps } from '@/utils/collab-ops';
 import { CollabOpTypeEnum as OpType } from '@/constants/collab';
 import { StyleRuleTypeEnum } from '@/constants/style';
@@ -420,20 +420,133 @@ describe('excludeSentOps', () => {
     ];
     const sent: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'x' } }];
 
-    expect(excludeSentOps(ops, sent)).toEqual([{ type: OpType.REMOVE, id: 'b' }]);
+    expect(excludeSentOps(ops, sent).remoteOps).toEqual([{ type: OpType.REMOVE, id: 'b' }]);
   });
 
   it('每条已发送操作至多消费一次匹配', () => {
     const op: CollabOp = { type: OpType.UPDATE, id: 'a', props: { text: 'x' } };
 
-    expect(excludeSentOps([op, { ...op }], [op])).toEqual([op]);
+    expect(excludeSentOps([op, { ...op }], [op]).remoteOps).toEqual([op]);
   });
 
   it('值不同的操作不会被误剔除', () => {
     const ops: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'remote' } }];
     const sent: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'local' } }];
 
-    expect(excludeSentOps(ops, sent)).toEqual(ops);
+    expect(excludeSentOps(ops, sent).remoteOps).toEqual(ops);
+  });
+
+  describe('本地操作剔除', () => {
+    const rt = StyleRuleTypeEnum.UNDEFINED;
+
+    it('UPDATE：已生效字段被剔除，离线新增字段保留', () => {
+      const applied: CollabOp = { type: OpType.UPDATE, id: 'a', props: { text: 'local' } };
+      const local: CollabOp[] = [
+        { type: OpType.UPDATE, id: 'a', props: { text: 'local', alias: 'offline' } },
+      ];
+
+      const { remoteOps, localOps } = excludeSentOps([applied], [applied], local);
+
+      expect(remoteOps).toHaveLength(0);
+      expect(localOps).toEqual([{ type: OpType.UPDATE, id: 'a', props: { alias: 'offline' } }]);
+    });
+
+    it('UPDATE：字段全部生效后整条剔除', () => {
+      const applied: CollabOp = { type: OpType.UPDATE, id: 'a', props: { text: 'local' } };
+
+      const { localOps } = excludeSentOps([applied], [applied], [applied]);
+
+      expect(localOps).toHaveLength(0);
+    });
+
+    it('UPDATE：不同元素或不同值的字段不受影响', () => {
+      const applied: CollabOp = { type: OpType.UPDATE, id: 'a', props: { text: 'local' } };
+      const local: CollabOp[] = [
+        { type: OpType.UPDATE, id: 'b', props: { text: 'local' } },
+        { type: OpType.UPDATE, id: 'a', props: { text: 'changed-again' } },
+      ];
+
+      const { localOps } = excludeSentOps([applied], [applied], local);
+
+      expect(localOps).toEqual(local);
+    });
+
+    it('STYLE_SET：本地补丁剔除与已发送值相同的声明', () => {
+      const applied: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue' },
+      };
+      const local: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue', margin: '2px' },
+      };
+
+      const { remoteOps, localOps } = excludeSentOps([applied], [applied], [local]);
+
+      expect(remoteOps).toHaveLength(0);
+      expect(localOps).toEqual([{ ...local, style: { margin: '2px' } }]);
+    });
+
+    it('STYLE_SET：补丁声明全部生效后整条剔除', () => {
+      const applied: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue' },
+      };
+
+      const { localOps } = excludeSentOps([applied], [applied], [{ ...applied }]);
+
+      expect(localOps).toHaveLength(0);
+    });
+
+    it('STYLE_SET：值不同或选择器不同的操作不受影响', () => {
+      const applied: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue' },
+      };
+      const local: CollabOp[] = [
+        { type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'red' } },
+        { type: OpType.STYLE_SET, selector: '.b', ruleType: rt, style: { color: 'blue' } },
+      ];
+
+      const { localOps } = excludeSentOps([applied], [applied], local);
+
+      expect(localOps).toEqual(local);
+    });
+
+    it('STYLE_SET：远程删除整条规则时本地补丁整项重发', () => {
+      const applied: CollabOp = { type: OpType.STYLE_SET, selector: '.a', ruleType: rt };
+      const local: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue' },
+      };
+
+      const { localOps } = excludeSentOps([applied], [applied], [local]);
+
+      expect(localOps).toEqual([local]);
+    });
+
+    it('STYLE_SET：本地与远程都删除整条规则时本地操作剔除', () => {
+      const applied: CollabOp = { type: OpType.STYLE_SET, selector: '.a', ruleType: rt };
+
+      const { localOps } = excludeSentOps([applied], [applied], [{ ...applied }]);
+
+      expect(localOps).toHaveLength(0);
+    });
+
+    it('STYLE_SET：本地删除整条规则时，已发送的属性补丁不影响删除意图', () => {
+      const applied: CollabOp = {
+        type: OpType.STYLE_SET, selector: '.a', ruleType: rt, style: { color: 'blue' },
+      };
+      const local: CollabOp = { type: OpType.STYLE_SET, selector: '.a', ruleType: rt };
+
+      const { localOps } = excludeSentOps([applied], [applied], [local]);
+
+      expect(localOps).toEqual([local]);
+    });
+
+    it('REMOVE / ADD 等结构操作按整项比对剔除', () => {
+      const applied: CollabOp = { type: OpType.REMOVE, id: 'a' };
+      const other: CollabOp = { type: OpType.REMOVE, id: 'b' };
+
+      const { localOps } = excludeSentOps([applied], [applied], [applied, other]);
+
+      expect(localOps).toEqual([other]);
+    });
   });
 });
 
@@ -462,6 +575,19 @@ describe('rebaseLocalOps', () => {
 
     expect(result.canvasData).toEqual(remote);
     expect(result.ops).toHaveLength(0);
+    expect(result.dropped).toBe(false);
+  });
+
+  it('同一元素已发送的字段生效后，只提交离线期间新增的字段修改', () => {
+    const base = makeCanvasData([el('a', { text: 'x' })]);
+    const local = makeCanvasData([el('a', { text: 'local', alias: 'offline' })]);
+    const remote = makeCanvasData([el('a', { text: 'local' })]);
+    const sent: CollabOp[] = [{ type: OpType.UPDATE, id: 'a', props: { text: 'local' } }];
+
+    const result = rebaseLocalOps(base, local, remote, sent);
+
+    expect(result.canvasData).toEqual(local);
+    expect(result.ops).toEqual([{ type: OpType.UPDATE, id: 'a', props: { alias: 'offline' } }]);
     expect(result.dropped).toBe(false);
   });
 
@@ -514,6 +640,30 @@ describe('rebaseLocalOps', () => {
     expect(ids(result.canvasData)).toEqual(['a', 'n']);
     expect(result.canvasData.root.children[0]).toMatchObject({ text: 'remote' });
     expect(result.ops).toHaveLength(1);
+    expect(result.dropped).toBe(false);
+  });
+
+  it('已发送的样式补丁被应用后，只提交离线新增的样式修改', () => {
+    const base = makeCanvasData([]);
+    base.styleRules = [
+      { type: StyleRuleTypeEnum.UNDEFINED, selector: '.a', style: { color: 'red' } },
+    ];
+    const local = cloneDeep(base);
+    local.styleRules![0].style = { color: 'blue', margin: '2px' };
+    const remote = cloneDeep(base);
+    remote.styleRules![0].style.color = 'blue';
+    // 断线前已发送的补丁：color 改为 blue
+    const sent = deriveOps(base, remote);
+
+    const result = rebaseLocalOps(base, local, remote, sent);
+
+    expect(result.ops).toHaveLength(1);
+    expect(result.ops[0]).toMatchObject({
+      type: OpType.STYLE_SET,
+      selector: '.a',
+      style: { margin: '2px' },
+    });
+    expect(result.canvasData).toEqual(local);
     expect(result.dropped).toBe(false);
   });
 });

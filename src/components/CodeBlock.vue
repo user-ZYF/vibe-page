@@ -30,7 +30,7 @@ import { EditorView, keymap, placeholder as cmPlaceholder, lineNumbers, highligh
 import { indentWithTab } from '@codemirror/commands';
 import { githubLight, githubDark } from '@uiw/codemirror-theme-github';
 import { CodeLanguageEnum, CODE_LANGUAGE_MAP } from '@/constants/code';
-import { useThemeStore } from '@/store/theme';
+import { useThemeStore } from '@/store/modules/theme';
 
 defineOptions({
   name: 'CodeBlock',

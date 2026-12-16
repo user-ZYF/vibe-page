@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSubtreeAllowed, isChildTypeAllowed } from '@/views/Canvas/tag-constraints';
+import { isSubtreeAllowed, isChildTypeAllowed } from '@/utils/canvas/tag-constraints';
 import type {
   CanvasInnerElement,
   CanvasGeneralElement,
@@ -14,8 +14,8 @@ import type {
   CanvasTableCaptionElement,
   CanvasHeaderElement,
   CanvasFooterElement,
-} from '@/views/Canvas/types';
-import { CanvasElementTypeEnum, ButtonTypeEnum, LinkTargetEnum } from '@/constants/home';
+} from '@/types/canvas';
+import { CanvasElementTypeEnum, ButtonTypeEnum, LinkTargetEnum } from '@/constants/canvas';
 
 /** 构造通用元素 */
 function mkGeneral(tagName: string, children: CanvasInnerElement[] = []): CanvasGeneralElement {

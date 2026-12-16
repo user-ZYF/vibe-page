@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildRuleString, parseCss } from '@/utils/css-parser';
+import { buildRuleString, parseCss } from '@/utils/canvas/css-parser';
 import { StyleRuleTypeEnum } from '@/constants/style';
 
 describe('parseCss', () => {

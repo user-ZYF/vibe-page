@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { findDropPosition } from '@/views/Canvas/drag/Positioner';
-import type { NodeInfo } from '@/views/Canvas/drag/types';
-import { DropPositionEnum } from '@/constants/home';
+import { findDropPosition } from '@/utils/canvas/positioner';
+import type { NodeInfo } from '@/types/canvas/drag';
+import { DropPositionEnum } from '@/constants/canvas';
 import { LayoutModeEnum } from '@/constants/style';
 
 /** 构造子元素维度信息 */

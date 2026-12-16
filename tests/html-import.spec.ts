@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CanvasElementTypeEnum } from '@/constants/home';
+import { CanvasElementTypeEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
-import { createCanvasDataFromHtml, isHtmlFileName, resolveCanvasTitleFromFileName } from '@/utils/html-import';
+import { createCanvasDataFromHtml, isHtmlFileName, resolveCanvasTitleFromFileName } from '@/utils/canvas/html-import';
 
 describe('isHtmlFileName', () => {
   it('识别 html 与 htm 文件扩展名且忽略大小写', () => {

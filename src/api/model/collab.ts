@@ -1,5 +1,5 @@
 import type { CollabMsgTypeEnum, CollabOpTypeEnum } from '@/constants/collab';
-import type { CanvasStorageData, CanvasElement } from '@/views/Canvas/types';
+import type { CanvasStorageData, CanvasElement } from '@/types/canvas';
 import type { StyleRuleTypeEnum } from '@/constants/style';
 
 /** 新增元素操作（parentId 为空表示替换根元素，用于根元素 id 变更场景） */

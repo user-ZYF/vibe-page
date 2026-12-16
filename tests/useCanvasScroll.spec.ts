@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { scrollElementToCanvasTop } from '@/composables/useCanvasScroll';
-import { nodeRegistry } from '@/views/Canvas/drag/NodeRegistry';
+import { scrollElementToCanvasTop } from '@/hooks/useCanvasScroll';
+import { nodeRegistry } from '@/utils/canvas/node-registry';
 
 /**
  * scrollElementToCanvasTop 单测

@@ -1,7 +1,7 @@
 import axios, { AxiosError } from 'axios';
 import type { AxiosInstance, AxiosRequestConfig, AxiosResponse, CreateAxiosDefaults, InternalAxiosRequestConfig } from 'axios';
 import { message } from 'ant-design-vue';
-import { useAuthStore } from '@/store/auth';
+import { useAuthStore } from '@/store/modules/auth';
 import { refreshTokenApi } from '@/api/auth';
 import type { Result } from '@/api/model/common';
 import { ResultCodeEnum } from '@/constants/result-code';

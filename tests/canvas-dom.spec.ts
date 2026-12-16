@@ -1,19 +1,19 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createApp, ref, nextTick, type App as VueApp, type Ref } from 'vue';
 import { createPinia } from 'pinia';
-import Canvas from '@/views/Canvas/components/Canvas.vue';
-import { useCanvasStore } from '@/store/canvas';
-import { IS_PREVIEW_KEY, HIDDEN_KEYS, TOGGLE_SHOW_KEY } from '@/views/Canvas/constants';
+import Canvas from '@/views/canvas/components/main/index.vue';
+import { useCanvasStore } from '@/store/modules/canvas';
+import { IS_PREVIEW_KEY, HIDDEN_KEYS, TOGGLE_SHOW_KEY } from '@/constants/canvas-context';
 import { registerDirectives } from '@/directives';
-import { CanvasElementTypeEnum } from '@/constants/home';
+import { CanvasElementTypeEnum } from '@/constants/canvas';
 import { CSS_NAME_REGEX } from '@/constants/style';
-import { generateHtml } from '@/utils/code-generator';
-import { findElementInTree } from '@/utils/tree-traversal';
+import { generateHtml } from '@/utils/canvas/code-generator';
+import { findElementInTree } from '@/utils/canvas/tree-traversal';
 import type {
   CanvasInnerElementTypeEnum,
   CanvasLinkElement,
   CanvasParagraphElement,
-} from '@/views/Canvas/types';
+} from '@/types/canvas';
 
 /**
  * 画布 DOM 级测试

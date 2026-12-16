@@ -1,5 +1,5 @@
 import { type Directive, nextTick } from 'vue';
-import { useCanvasStore } from '@/store/canvas';
+import { useCanvasStore } from '@/store/modules/canvas';
 
 /** v-editable 指令参数 */
 export interface EditableBinding {

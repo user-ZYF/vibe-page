@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexSourceStyleRules, canSafelySplitDeclarations, type SourceStyleRule } from '@/utils/css-source-rules';
+import { indexSourceStyleRules, canSafelySplitDeclarations, type SourceStyleRule } from '@/utils/canvas/css-source-rules';
 
 describe('indexSourceStyleRules', () => {
   it('按选择器顺序取回顶层普通规则块', () => {

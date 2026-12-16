@@ -1,5 +1,5 @@
-import type { ParsedCssRule, StyleConfig } from "@/views/Canvas/types";
-import { CanvasElementTypeEnum } from "./home";
+import type { ParsedCssRule, StyleConfig } from "@/types/canvas";
+import { CanvasElementTypeEnum } from "./canvas";
 import { cloneDeep } from "lodash";
 
 /** 背景类型枚举 */

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseHtml, parseHtmlDocument, resolveHeadingTag } from '@/utils/html-parser';
+import { parseHtml, parseHtmlDocument, resolveHeadingTag } from '@/utils/canvas/html-parser';
 
 describe('parseHtml', () => {
   it('解析顶层元素与嵌套子元素', () => {

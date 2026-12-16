@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { findElementInTree } from '@/utils/tree-traversal';
-import type { CanvasDivElement, CanvasRootElement, CanvasSpanElement, CanvasTextElement } from '@/views/Canvas/types';
-import { CanvasElementTypeEnum } from '@/constants/home';
+import { findElementInTree } from '@/utils/canvas/tree-traversal';
+import type { CanvasDivElement, CanvasRootElement, CanvasSpanElement, CanvasTextElement } from '@/types/canvas';
+import { CanvasElementTypeEnum } from '@/constants/canvas';
 
 /** 构造嵌套元素树：root > div > span > text */
 function mkTree(): { root: CanvasRootElement; div: CanvasDivElement; span: CanvasSpanElement; text: CanvasTextElement } {

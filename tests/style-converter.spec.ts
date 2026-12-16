@@ -6,9 +6,9 @@ import {
   isImportantDecl,
   mergeDeclarations,
   hasBackgroundContent,
-} from '@/utils/style-converter';
+} from '@/utils/canvas/style-converter';
 import { BackgroundTypeEnum, StyleRuleTypeEnum, UnitEnum } from '@/constants/style';
-import type { ParsedCssRule, StyleConfig } from '@/views/Canvas/types';
+import type { ParsedCssRule, StyleConfig } from '@/types/canvas';
 
 /** 构造空白样式配置 */
 function emptyConfig(): StyleConfig {

@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { parseCodeToCanvas } from '@/utils/code-parser';
-import { generateCss, generateHtml } from '@/utils/code-generator';
-import { CanvasElementTypeEnum, HeadingLevelEnum } from '@/constants/home';
+import { parseCodeToCanvas } from '@/utils/canvas/code-parser';
+import { generateCss, generateHtml } from '@/utils/canvas/code-generator';
+import { CanvasElementTypeEnum, HeadingLevelEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
-import type { CanvasDivElement, CanvasGeneralElement, CanvasRootElement } from '@/views/Canvas/types';
+import type { CanvasDivElement, CanvasGeneralElement, CanvasRootElement } from '@/types/canvas';
 
 describe('parseCodeToCanvas', () => {
   it('解析常见标签为对应画布元素', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyCanvasData } from '@/store/canvas';
-import { generateCss } from '@/utils/code-generator';
+import { createEmptyCanvasData } from '@/store/modules/canvas';
+import { generateCss } from '@/utils/canvas/code-generator';
 import { StyleRuleTypeEnum } from '@/constants/style';
 
 describe('createEmptyCanvasData', () => {

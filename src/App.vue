@@ -13,7 +13,7 @@
 import { computed, watch } from 'vue';
 import { MeConfigProvider } from '@zyf_dsb/me-ui';
 import { getThemeConfig, getMeThemeConfig } from '@/config/theme';
-import { useThemeStore } from '@/store/theme';
+import { useThemeStore } from '@/store/modules/theme';
 import { storeToRefs } from 'pinia';
 
 const themeStore = useThemeStore();

@@ -23,8 +23,8 @@ export default withVueTs(
   },
   // 通用工具函数的泛型数据参数允许 any（项目规范例外条款：调用方传入接口类型无隐式索引签名，无法收紧为 unknown）
   {
-    name: 'app/composables-generic-any',
-    files: ['src/composables/**/*.ts'],
+    name: 'app/hooks-generic-any',
+    files: ['src/hooks/**/*.ts', 'src/views/*/hooks/**/*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
     },

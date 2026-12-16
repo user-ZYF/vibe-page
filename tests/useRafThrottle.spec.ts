@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createApp, defineComponent, h } from 'vue';
-import { useRafThrottle } from '@/composables/useRafThrottle';
+import { useRafThrottle } from '@/hooks/useRafThrottle';
 
 /** 手动控制的 rAF 回调队列（id -> 回调） */
 let rafCallbacks: Map<number, FrameRequestCallback>;

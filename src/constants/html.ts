@@ -2,7 +2,7 @@
  * HTML 标签与属性常量
  * 供 HTML 解析器、代码解析/生成器、画布渲染与预览渲染共用
  */
-import { CanvasElementTypeEnum, LinkTargetEnum, TableScopeEnum } from './home';
+import { CanvasElementTypeEnum, LinkTargetEnum, TableScopeEnum } from './canvas';
 
 /** 自闭合元素 */
 export const VOID_ELEMENTS = new Set([

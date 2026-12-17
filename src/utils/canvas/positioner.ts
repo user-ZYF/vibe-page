@@ -92,7 +92,7 @@ export class Positioner {
     dragType: CanvasInnerElementTypeEnum | null,
     dragElement: CanvasInnerElement | null
   ): DropIndicator | null {
-    // 找到最近的 isContainer 祖先
+    // 找到最近的容器祖先
     let parentId = this.getContainerAncestor(dropTargetId, root, registry);
 
     if (!parentId) {
@@ -167,19 +167,13 @@ export class Positioner {
     };
   }
 
-  /** 找最近的 isContainer 祖先（包含自身） */
+  /** 找最近的容器祖先（包含自身） */
   private getContainerAncestor(
     id: string,
     root: CanvasRootElement,
     registry: NodeRegistry
   ): string | null {
-    const reg = registry.get(id);
-    if (!reg) return null;
-    if (reg.isContainer) return id;
-
-    const parentId = findParentIdInTree(root, id);
-    if (!parentId) return null;
-    return this.getContainerAncestor(parentId, root, registry);
+    return registry.getContainerAncestor(id, root);
   }
 
   /** 鼠标是否在元素边框附近 */

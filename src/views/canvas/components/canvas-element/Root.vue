@@ -51,7 +51,7 @@ function unbindDropFn() {
 
 onMounted(() => {
   /** 注册根画布到注册表 */
-  nodeRegistry.register(data.value.id, rootEl.value!, true);
+  nodeRegistry.register(data.value.id, rootEl.value!);
   /** 绑定可放置事件（预览模式下自动拦截） */
   bindDrop();
 });

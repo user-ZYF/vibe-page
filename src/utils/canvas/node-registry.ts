@@ -1,6 +1,7 @@
 import type { NodeRegistration } from "@/types/canvas/drag";
 import type { CanvasRootElement } from "@/types/canvas";
-import { findParentIdInTree } from "@/utils/canvas/tree-traversal";
+import { findParentIdInTree, findElementInTree } from "@/utils/canvas/tree-traversal";
+import { isParentElement } from "@/utils/canvas/tag-constraints";
 
 /**
  * DOM 节点注册表，维护元素 id 与 DOM 节点的映射关系
@@ -9,8 +10,8 @@ export class NodeRegistry {
   private map: Map<string, NodeRegistration> = new Map();
 
   /** 注册一个 DOM 节点 */
-  register(id: string, el: HTMLElement, isContainer: boolean) {
-    this.map.set(id, { id, el, isContainer });
+  register(id: string, el: HTMLElement) {
+    this.map.set(id, { id, el });
   }
 
   /** 注销一个 DOM 节点 */
@@ -41,20 +42,16 @@ export class NodeRegistry {
     return undefined;
   }
 
-  /** 获取最近的 isContainer 祖先节点 id（包括自身） */
+  /** 获取最近的容器祖先节点 id（包括自身） */
   getContainerAncestor(id: string, root: CanvasRootElement): string | null {
     const reg = this.map.get(id);
     if (!reg) return null;
 
-    if (reg.isContainer) return id;
-
     let currentId: string | null = id;
     while (currentId) {
-      const parentId = findParentIdInTree(root, currentId);
-      if (!parentId) return null;
-      const parentReg = this.map.get(parentId);
-      if (parentReg?.isContainer) return parentId;
-      currentId = parentId;
+      const el = findElementInTree(root, currentId);
+      if (el && isParentElement(el)) return currentId;
+      currentId = findParentIdInTree(root, currentId);
     }
 
     return null;

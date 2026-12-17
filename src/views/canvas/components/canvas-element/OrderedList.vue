@@ -27,5 +27,5 @@ const olEl = ref<HTMLElement>();
 useElementVisibility(data.value.id);
 
 const { handleSelect } = useCanvasInteraction(data.value.id);
-useDragConnector(olEl, data.value.id, { isContainer: true });
+useDragConnector(olEl, data.value.id);
 </script>

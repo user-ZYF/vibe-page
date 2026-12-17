@@ -39,10 +39,10 @@ describe('scrollElementToCanvasTop', () => {
     container.scrollTo = scrollTo;
     /** 模拟容器已向下滚动 50px */
     Object.defineProperty(container, 'scrollTop', { value: 50, configurable: true });
-    nodeRegistry.register('root', container, true);
+    nodeRegistry.register('root', container);
 
     const target = createEl(300);
-    nodeRegistry.register('el-1', target, false);
+    nodeRegistry.register('el-1', target);
 
     scrollElementToCanvasTop('el-1', 'root');
 
@@ -54,7 +54,7 @@ describe('scrollElementToCanvasTop', () => {
     const container = createEl(0);
     const scrollTo = vi.fn();
     container.scrollTo = scrollTo;
-    nodeRegistry.register('root', container, true);
+    nodeRegistry.register('root', container);
 
     scrollElementToCanvasTop('not-exist', 'root');
 
@@ -63,7 +63,7 @@ describe('scrollElementToCanvasTop', () => {
 
   it('根元素未注册时不执行滚动', () => {
     const target = createEl(300);
-    nodeRegistry.register('el-1', target, false);
+    nodeRegistry.register('el-1', target);
 
     /** 注册表中无 rootId 对应节点时不应抛错 */
     expect(() => scrollElementToCanvasTop('el-1', 'root')).not.toThrow();

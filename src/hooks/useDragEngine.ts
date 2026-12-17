@@ -96,7 +96,7 @@ export function useDragEngine() {
       const targetReg = nodeRegistry.getNodeFromElement(e.target as HTMLElement);
       const dropTargetId = targetReg ? targetReg.id : id;
 
-      /** 落点位置计算器 */
+      // 落点位置计算器
       const indicator = canvasStore.positioner.compute(
         dropTargetId,
         e.clientX,

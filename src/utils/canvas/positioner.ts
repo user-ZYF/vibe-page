@@ -93,7 +93,7 @@ export class Positioner {
     dragElement: CanvasInnerElement | null
   ): DropIndicator | null {
     // 找到最近的容器祖先
-    let parentId = this.getContainerAncestor(dropTargetId, root, registry);
+    let parentId = registry.getContainerAncestor(dropTargetId, root);
 
     if (!parentId) {
       return null;
@@ -101,7 +101,6 @@ export class Positioner {
 
     // 获取 parentId 对应的 DOM 元素
     let parentEl = registry.get(parentId)!.el;
-
 
     // 拖拽元素到自身或自身子树内，视为非法嵌套
     const isOverDraggedSubtree =
@@ -135,7 +134,7 @@ export class Positioner {
     // 锚点在 children 数组中的真实下标
     const index = anchor ? anchor.childIndex : 0;
 
-    /** 计算占位线 rect */
+    // 计算占位线 rect
     const rect = this.computeRect(anchor, where, parentEl);
 
     // 校验嵌套结构是否符合HTML规范（含祖先链后代约束）
@@ -167,14 +166,6 @@ export class Positioner {
     };
   }
 
-  /** 找最近的容器祖先（包含自身） */
-  private getContainerAncestor(
-    id: string,
-    root: CanvasRootElement,
-    registry: NodeRegistry
-  ): string | null {
-    return registry.getContainerAncestor(id, root);
-  }
 
   /** 鼠标是否在元素边框附近 */
   private isNearBorder(el: HTMLElement, x: number, y: number): boolean {

@@ -58,6 +58,10 @@ export interface FileChunkParams {
    * 分片总数
    */
   totalChunks: number;
+  /**
+   * 完整分片清单（合并时按此确定各分片文件与顺序）
+   */
+  chunks: ChunkDescriptor[];
 }
 
 /**

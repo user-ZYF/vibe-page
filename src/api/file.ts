@@ -22,6 +22,7 @@ export const uploadChunkApi = (params: FileChunkParams, chunk: Blob, signal?: Ab
   formData.append('chunkIndex', String(params.chunkIndex));
   formData.append('chunkHash', params.chunkHash);
   formData.append('totalChunks', String(params.totalChunks));
+  formData.append('chunks', JSON.stringify(params.chunks));
   formData.append('chunk', chunk);
   return request.post<FileChunkResult>({
     url: Api.FileChunk,

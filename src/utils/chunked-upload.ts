@@ -162,6 +162,7 @@ export function uploadFile(file: UploadFile, onProgress?: (percent: number) => v
                 chunkIndex: index,
                 chunkHash: chunks[index].hash,
                 totalChunks,
+                chunks,
               },
               file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE),
               controller.signal,

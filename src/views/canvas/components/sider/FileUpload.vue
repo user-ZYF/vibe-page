@@ -44,7 +44,7 @@ const isUploading = ref(false);
 /** 上传进度（0-100） */
 const uploadPercent = ref(0);
 
-/** 当前上传任务的 uid（无任务时为 undefined） */
+/** 当前上传任务的 uid */
 let uploadingUid: string | undefined;
 
 /** 组件卸载时取消进行中的上传（已传分片保留在服务端，重传可续） */

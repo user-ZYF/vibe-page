@@ -31,15 +31,9 @@ interface HashResult {
 }
 
 /** hash worker 回传结果 */
-interface HashDoneMessage {
+interface HashDoneMessage extends Partial<HashResult> {
   /** 消息类型 */
   type: 'done' | 'error';
-  /** 整文件 MD5 */
-  fileHash?: string;
-  /** 各分片 MD5 */
-  chunks?: ChunkDescriptor[];
-  /** 分片总数 */
-  totalChunks?: number;
   /** 错误信息 */
   message?: string;
 }
@@ -87,9 +81,11 @@ function hashFile(
       if (msg.type === 'done') {
         resolve({ fileHash: msg.fileHash!, chunks: msg.chunks!, totalChunks: msg.totalChunks! });
       } else {
+        // hash计算失败走msg.error
         reject(new Error(msg.message));
       }
     };
+    // 脚本抛错走worker.error
     worker.onerror = (e) => reject(new Error(e.message));
     worker.postMessage({ file, chunkSize: CHUNK_SIZE });
   });

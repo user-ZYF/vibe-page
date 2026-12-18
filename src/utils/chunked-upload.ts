@@ -1,6 +1,7 @@
 import { checkFileApi, uploadChunkApi } from '@/api/file';
 import type { ChunkDescriptor, FileCheckBody, FileChunkParams, FileChunkResult } from '@/api/model/file';
 import { delay } from '@/utils/delay';
+import { BizError } from '@/utils/request';
 
 /** 分片大小（分片小则请求数多，分片大则单片失败重传代价高） */
 const CHUNK_SIZE = 4 * 1024 * 1024;
@@ -95,20 +96,22 @@ function hashFile(
 async function uploadChunk(
   params: FileChunkParams,
   body: Blob,
-  signal: AbortSignal,
+  controller: AbortController,
 ): Promise<FileChunkResult> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
-      return await uploadChunkApi(params, body, signal);
+      return await uploadChunkApi(params, body, controller.signal);
     } catch (err) {
       lastError = err;
-      if (signal.aborted) throw err;
-      if (attempt < MAX_RETRIES) {
-        await delay(RETRY_DELAY * (attempt + 1));
-      }
+      // 已取消、业务错误或重试次数用尽都直接结束
+      if (controller.signal.aborted || err instanceof BizError || attempt >= MAX_RETRIES) break;
+      // 重试间隔随次数递增
+      await delay(RETRY_DELAY * (attempt + 1));
     }
   }
+  // 一个分片上传失败，其他分片可以直接停止
+  controller.abort();
   throw lastError;
 }
 
@@ -151,7 +154,7 @@ export function uploadFile(file: UploadFile, onProgress?: (percent: number) => v
         let finished = 0;
         let finalUrl = '';
 
-        // 有限并发上传：多个并发任务从队列取分片，全部发完后返回合并结果
+        // 并发上传
         async function worker() {
           while (queue.length > 0) {
             const index = queue.shift()!;
@@ -165,7 +168,7 @@ export function uploadFile(file: UploadFile, onProgress?: (percent: number) => v
                 chunks,
               },
               file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE),
-              controller.signal,
+              controller,
             );
             finished++;
             onProgress?.(Math.round((finished / total) * 100));

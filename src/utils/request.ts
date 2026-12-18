@@ -52,6 +52,18 @@ class Request {
   }
 }
 
+/** 服务端业务错误（Result.code 非 0）：code 为业务错误码 */
+export class BizError extends Error {
+  /** 业务错误码 */
+  readonly code: ResultCodeEnum;
+
+  constructor(code: ResultCodeEnum, message?: string) {
+    super(message);
+    this.name = 'BizError';
+    this.code = code;
+  }
+}
+
 /** Request 实例 */
 const request = new Request({
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -118,7 +130,7 @@ service.interceptors.response.use(
     if (body.code === ResultCodeEnum.FORCE_OFFLINE || body.code === ResultCodeEnum.USER_NOT_FOUND) {
       message.error(body.message ?? '请重新登录');
       handleAuthExpired();
-      return Promise.reject(new Error(body.message));
+      return Promise.reject(new BizError(body.code, body.message));
     }
 
     // 发出本次请求时的完整请求配置
@@ -133,12 +145,12 @@ service.interceptors.response.use(
         return await service(config);
       } catch {
         handleAuthExpired();
-        return Promise.reject(new Error(body.message));
+        return Promise.reject(new BizError(body.code, body.message));
       }
     }
 
     message.error(body.message ?? '请求失败');
-    return Promise.reject(new Error(body.message));
+    return Promise.reject(new BizError(body.code, body.message));
   },
   (error: AxiosError<Result>) => {
     message.error(error.response?.data?.message ?? '网络异常，请稍后重试');

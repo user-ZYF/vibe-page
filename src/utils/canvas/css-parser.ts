@@ -15,16 +15,13 @@ import {
  * @returns 规则描述数组
  */
 export function parseCss(input: string): ParsedCssRule[] {
-  const el = document.createElement('style');
-  // 挂载前剔除 @import：style 元素一旦挂载，@import 的外部样式表请求即发出，CSSOM 层面再丢弃为时已晚
   const sanitizedInput = stripCssImports(input);
-  el.textContent = sanitizedInput;
-
-  // 必须先挂载到 head 才能拿到 sheet
-  document.head.appendChild(el);
-  const sheet = el.sheet;
-  document.head.removeChild(el);
-  if (!sheet) return [];
+  const sheet = new CSSStyleSheet();
+  try {
+    sheet.replaceSync(sanitizedInput);
+  } catch {
+    return [];
+  }
 
   const sourceRules = indexSourceStyleRules(sanitizedInput);
   return parseRuleList(sheet.cssRules, sourceRules);

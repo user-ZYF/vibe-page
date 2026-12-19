@@ -32,7 +32,7 @@ export function isValidTagName(tagName: string): boolean {
   return TAG_NAME_REGEX.test(tagName);
 }
 
-/** 判断标签名是否允许出现在画布（大小写不敏感，统一按小写判定；危险标签与原始文本标签不允许） */
+/** 判断标签名是否允许出现在画布 */
 export function isAllowedTagName(tagName: string): boolean {
   const tag = tagName.toLowerCase();
   return isValidTagName(tag) && !BLOCKED_TAGS.has(tag) && !RAW_TEXT_ELEMENTS.has(tag);

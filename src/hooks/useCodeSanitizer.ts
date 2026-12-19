@@ -4,7 +4,7 @@ import { StyleRuleTypeEnum } from '@/constants/style';
 import type { ParsedCssRule } from '@/types/canvas';
 import { parseCss } from '@/utils/canvas/css-parser';
 import type { ParsedElement, ParsedStyleBlock } from '@/utils/canvas/html-parser';
-import { resolveSafeTagName, sanitizeAttributes, sanitizeCssUrl } from '@/utils/sanitize';
+import { isAllowedTagName, sanitizeAttributes, sanitizeCssUrl } from '@/utils/sanitize';
 
 /** 净化样式声明表中的 url() 地址（就地修改，不安全协议替换为空 url()） */
 function sanitizeStyleMap(style: Record<string, string>) {
@@ -17,6 +17,8 @@ function sanitizeStyleMap(style: Record<string, string>) {
 function sanitizeElement(parsed: ParsedElement, type: CanvasElementTypeEnum) {
   // style元素的内容会视为css代码的一部分，元素本身不进入画布
   if (parsed.tagName === 'style' || BLOCKED_TAGS.has(parsed.tagName)) return null;
+  // 非法或不允许出现在画布的标签名直接跳过
+  if (!isAllowedTagName(parsed.tagName)) return null;
 
   const attrs = sanitizeAttributes(parsed.attributes);
   const consumed = CONSUMED_ATTRIBUTES[type];
@@ -24,7 +26,7 @@ function sanitizeElement(parsed: ParsedElement, type: CanvasElementTypeEnum) {
   for (const [name, value] of Object.entries(attrs)) {
     if (!consumed?.includes(name.toLowerCase())) extraAttrs[name] = value;
   }
-  return { tagName: resolveSafeTagName(parsed.tagName), attrs, extraAttrs };
+  return { tagName: parsed.tagName, attrs, extraAttrs };
 }
 
 /** 收集并净化导入样式，保留各段 CSS 的解析边界和级联顺序。 */

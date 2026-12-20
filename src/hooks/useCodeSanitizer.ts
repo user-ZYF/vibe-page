@@ -29,10 +29,10 @@ function sanitizeElement(parsed: ParsedElement, type: CanvasElementTypeEnum) {
   return { tagName: parsed.tagName, attrs, extraAttrs };
 }
 
-/** 收集并净化导入样式，保留各段 CSS 的解析边界和级联顺序。 */
+/** 收集并净化导入样式 */
 function sanitizeStyleRules(css: string, styleBlocks: ParsedStyleBlock[]): ParsedCssRule[] {
   const rules: ParsedCssRule[] = [];
-  // 将一段 CSS 文本并入样式规则清单（style 元素内嵌样式与用户输入 CSS 共用同一管线）
+  // 将一段 CSS 文本并入样式规则清单
   function pushCssRules(cssText: string) {
     for (const rule of parseCss(cssText)) {
       if (rule.type !== StyleRuleTypeEnum.EDITABLE) {
@@ -46,7 +46,7 @@ function sanitizeStyleRules(css: string, styleBlocks: ParsedStyleBlock[]): Parse
     }
   }
 
-  // 用户输入 CSS 先并入清单；style 元素内嵌样式排在其后，级联胜出
+  // 用户输入 CSS 先并入清单；style 元素内嵌样式排在其后
   pushCssRules(css);
   styleBlocks.forEach(({ css: blockCss, media }) => {
     // media 属性剔除会破坏 @media 语法结构的字符，防止 CSS 注入逃逸

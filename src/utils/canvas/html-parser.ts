@@ -28,7 +28,7 @@ export function isVoidElement(tagName: string): boolean {
   return VOID_ELEMENTS.has(tagName.toLowerCase());
 }
 
-/** 解析标题元素标签名：level 为枚举范围外脏数据时回退 h1，避免生成 h0/hNaN/h2.5 等非法标签 */
+/** 解析标题元素标签名 */
 export function resolveHeadingTag(level: number): string {
   const safeLevel =
     Number.isInteger(level) && level >= HeadingLevelEnum.H1 && level <= HeadingLevelEnum.H6 ? level : HeadingLevelEnum.H1;
@@ -54,16 +54,16 @@ export interface ParsedDocument {
 }
 
 /**
- * 将 HTML 字符串解析为文档描述（含 body 元素自身信息）
+ * 将 HTML 字符串解析为文档描述
  * @param input HTML 字符串
  * @returns 文档描述（body 元素及其子元素）
  */
 export function parseHtmlDocument(input: string): ParsedDocument {
   const parser = new DOMParser();
-  // 使用 text/html 让浏览器自动修正 HTML 语法错误
+  // 利用浏览器自动修正 HTML 语法错误
   const doc = parser.parseFromString(input, 'text/html');
   const body = parseElementNode(doc.body);
-  // querySelectorAll 按文档顺序返回结果，且不会深入 template 的 content 文档片段
+  // 收集style元素
   const styleBlocks = Array.from(doc.querySelectorAll('style')).map((styleEl) => ({
     css: styleEl.textContent ?? '',
     media: styleEl.getAttribute('media') ?? '',

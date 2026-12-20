@@ -1,11 +1,21 @@
 import { describe, it, expect } from 'vitest';
 import { useCodeParser } from '@/hooks/useCodeParser';
+import { useCodeSanitizer } from '@/hooks/useCodeSanitizer';
 import { generateCss, generateHtml } from '@/utils/canvas/code-generator';
+import { buildParsedCanvas } from '@/utils/canvas/code-parser';
+import { parseHtmlDocument } from '@/utils/canvas/html-parser';
 import { CanvasElementTypeEnum, HeadingLevelEnum } from '@/constants/canvas';
 import { StyleRuleTypeEnum } from '@/constants/style';
 import type { CanvasDivElement, CanvasGeneralElement, CanvasRootElement } from '@/types/canvas';
 
-const { parseCodeToCanvas, parseCanvasData } = useCodeParser();
+const { parseCanvasData } = useCodeParser();
+const { sanitizeStyleRules } = useCodeSanitizer();
+
+function parseCodeToCanvas(html: string, css: string, rootId?: string) {
+  const document = parseHtmlDocument(html);
+  const rules = sanitizeStyleRules(css, document.styleBlocks);
+  return buildParsedCanvas(document, rules, rootId);
+}
 
 describe('parseCanvasData', () => {
   it('多次解析独立应用根元素补丁，不修改传入的画布', () => {

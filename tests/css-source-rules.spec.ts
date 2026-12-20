@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { indexSourceStyleRules, canSafelySplitDeclarations, type SourceStyleRule } from '@/utils/canvas/css-source-rules';
+import { indexSourceStyleRules, canSafelySplitDeclarations, normalizeSelector, type SourceStyleRule } from '@/utils/canvas/css-source-rules';
 
 describe('indexSourceStyleRules', () => {
   it('按选择器顺序取回顶层普通规则块', () => {
     const index = indexSourceStyleRules('.a { color: red; } .a { color: blue; } @media x { .b { color: red; } }');
 
-    expect(index.take('.a')?.ruleBlockText).toBe('.a { color: red; }');
-    expect(index.take('.a')?.ruleBlockText).toBe('.a { color: blue; }');
-    expect(index.take('.a')).toBeUndefined();
-    expect(index.take('.b')).toBeUndefined();
+    expect(index.get('.a')?.map((r) => r.ruleBlockText)).toEqual([
+      '.a { color: red; }',
+      '.a { color: blue; }',
+    ]);
+    expect(index.get('.b')).toBeUndefined();
   });
 
-  it('匹配时忽略选择器格式化空白差异', () => {
+  it('索引 key 忽略选择器格式化空白差异', () => {
     const index = indexSourceStyleRules('.a>.b, .c { color: red; }');
-    expect(index.take('.a > .b,.c')?.ruleBlockText).toBe('.a>.b, .c { color: red; }');
+    expect(index.get(normalizeSelector('.a > .b,.c'))?.[0].ruleBlockText).toBe('.a>.b, .c { color: red; }');
   });
 });
 

@@ -154,6 +154,7 @@ onMounted(() => {
 
 <style scoped lang="less">
 .canvas-container {
+  /* 用于画布内指示器的定位 */
   position: relative;
   width: 100%;
   height: 100%;

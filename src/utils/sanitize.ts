@@ -109,9 +109,9 @@ export function sanitizeNavigationUrl(url: string): string {
 
 /**
  * 解码 CSS 转义序列
- * @example decodeCssEscapes('u\\72l(x)') → 'url(x)'
- * @example decodeCssEscapes('u\\5c 72l(x)') → 'u\\00005c72l(x)'（反斜杠回写为定长转义，防二次分词重组）
- * @example decodeCssEscapes('"a\\22b"') → '"a\\000022b"'（引号回写为定长转义，不破坏字符串边界）
+ * @example 'u\72l(x)' → 'url(x)'（转义结果无问题直接转）
+ * @example 'u\5c 72l(x)' → 'u\00005c72l(x)'（\5c是\，\会与72结合，因此不转义）
+ * @example '"a\22 b"' → '"a\000022b"'（\22是"，"会与开始的"闭合，因此不转）
  */
 function decodeCssEscapes(value: string): string {
   return value.replace(CSS_ESCAPE_REGEX, (raw, hex: string | undefined, ch: string | undefined) => {

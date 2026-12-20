@@ -6,7 +6,8 @@ import { stripCssImports } from "@/utils/sanitize";
 import {
   indexSourceStyleRules,
   canSafelySplitDeclarations,
-  type SourceStyleRuleIndex,
+  normalizeSelector,
+  type SourceStyleRule,
 } from "@/utils/canvas/css-source-rules";
 
 /**
@@ -15,7 +16,9 @@ import {
  * @returns 规则描述数组
  */
 export function parseCss(input: string): ParsedCssRule[] {
+  // 剔除文本中的@import语句
   const sanitizedInput = stripCssImports(input);
+  // 利用浏览器能力解析css代码，自动处理语法错误
   const sheet = new CSSStyleSheet();
   try {
     sheet.replaceSync(sanitizedInput);
@@ -28,7 +31,7 @@ export function parseCss(input: string): ParsedCssRule[] {
 }
 
 /** 解析 CSSRule 列表 */
-function parseRuleList(rules: CSSRuleList, sourceRules: SourceStyleRuleIndex): ParsedCssRule[] {
+function parseRuleList(rules: CSSRuleList, sourceRules: Map<string, SourceStyleRule[]>): ParsedCssRule[] {
   const result: ParsedCssRule[] = [];
   for (const rule of Array.from(rules)) {
     const parsedRule = parseCssRule(rule, sourceRules);
@@ -38,7 +41,7 @@ function parseRuleList(rules: CSSRuleList, sourceRules: SourceStyleRuleIndex): P
 }
 
 /** 解析单条 CSSRule */
-function parseCssRule(rule: CSSRule, sourceRules: SourceStyleRuleIndex): ParsedCssRule | null {
+function parseCssRule(rule: CSSRule, sourceRules: Map<string, SourceStyleRule[]>): ParsedCssRule | null {
   // 普通样式规则（非@rule规则）
   if (rule instanceof CSSStyleRule) {
     return parseStyleRule(rule, sourceRules);
@@ -50,12 +53,13 @@ function parseCssRule(rule: CSSRule, sourceRules: SourceStyleRuleIndex): ParsedC
 }
 
 /** 解析普通样式规则 */
-function parseStyleRule(rule: CSSStyleRule, sourceRules: SourceStyleRuleIndex): ParsedCssRule {
-  const sourceRule = sourceRules.take(rule.selectorText);
+function parseStyleRule(rule: CSSStyleRule, sourceRules: Map<string, SourceStyleRule[]>): ParsedCssRule {
+  // 同名选择器按源码顺序消费
+  const sourceRule = sourceRules.get(normalizeSelector(rule.selectorText))?.shift();
   const isSimple = isSimpleSelector(rule.selectorText);
   const canSplitDeclarations = !sourceRule || canSafelySplitDeclarations(sourceRule, rule.style);
   if (!isSimple || !canSplitDeclarations) {
-    // 不支持可视化编辑（非简单选择器或包含不可安全拆分的样式声明）的规则直接保存完整的规则字符串
+    // 非简单选择器或包含不可安全拆分的样式声明的规则直接保存完整的规则字符串
     return {
       type: StyleRuleTypeEnum.RAW,
       selector: rule.selectorText,
@@ -90,7 +94,6 @@ function parseStyleDeclarations(style: CSSStyleDeclaration): Record<string, stri
 
 /**
  * 将解析后的规则对象数组重新构建为 CSS 字符串
- * 用于把解析结果注入预览容器的 <style> 标签
  * @param rules 规则描述数组
  * @returns 重建后的 CSS 字符串
  */

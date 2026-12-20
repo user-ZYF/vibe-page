@@ -23,20 +23,18 @@ export interface SourceStyleRule {
   declarations: SourceStyleDeclaration[];
 }
 
-/** 顶层普通样式规则索引 */
-export interface SourceStyleRuleIndex {
-  /** 按 CSSOM 规范化后的选择器取出下一条同名源码规则 */
-  take: (selector: string) => SourceStyleRule | undefined;
-}
-
 /**
  * 建立输入 CSS 顶层普通规则索引
- * @example '.a { color: red; } .a>.b { margin: 0; }' →
- * '.a' 对应 ['.a { color: red; }']，'.a>.b' 对应 ['.a>.b { margin: 0; }']
- * @example 同名选择器按源码顺序依次取出：
- * '.a { color: red; } .a { color: blue; }' → 第一次 take('.a') 返回 red 规则，第二次返回 blue 规则
+ * @param input CSS 字符串
+ * @returns 归一化选择器到源码规则列表的映射；同名选择器按源码顺序排列
+ * @example '.a { color: red; } .a>.b { margin: 0; }' → Map {
+ *   '.a' => [{ ruleBlockText: '.a { color: red; }', declarations: [{ prop: 'color', value: 'red' }] }],
+ *   '.a>.b' => [{ ruleBlockText: '.a>.b { margin: 0; }', declarations: [{ prop: 'margin', value: '0' }] }],
+ * }
+ * @example 同名选择器按源码顺序排列：'.a { color: red; } .a { color: blue; }' →
+ * '.a' 对应 [red 规则, blue 规则]
  */
-export function indexSourceStyleRules(input: string): SourceStyleRuleIndex {
+export function indexSourceStyleRules(input: string): Map<string, SourceStyleRule[]> {
   const rulesBySelector = new Map<string, SourceStyleRule[]>();
 
   try {
@@ -48,7 +46,7 @@ export function indexSourceStyleRules(input: string): SourceStyleRuleIndex {
         ruleBlockText: rule.toString().trim(),
         declarations: collectDeclarations(rule),
       };
-      const key = selectorKey(rule.selector);
+      const key = normalizeSelector(rule.selector);
       const rules = rulesBySelector.get(key) ?? [];
       rules.push(sourceRule);
       rulesBySelector.set(key, rules);
@@ -57,18 +55,14 @@ export function indexSourceStyleRules(input: string): SourceStyleRuleIndex {
     // CSSOM 对部分异常 CSS 更宽容；源码解析失败时仅失去原文透传能力
   }
 
-  return {
-    take(selector: string) {
-      return rulesBySelector.get(selectorKey(selector))?.shift();
-    },
-  };
+  return rulesBySelector;
 }
 
 /**
- * 样式规则块能否被安全拆成
+ * 样式规则块能否被安全拆分
+ * @example 源码含 var()，但 CSSOM 取回后 var() 已消失 → false
  * @example '.a { color: var(--c) }' → true（longhand 可安全键值化）
  * @example '.a { background: linear-gradient(var(--c), blue) }' → false（shorthand 展开可能丢失 var()）
- * @example 源码含 var()，但 CSSOM 取回后 var() 已消失 → false
  */
 export function canSafelySplitDeclarations(sourceRule: SourceStyleRule, style: CSSStyleDeclaration): boolean {
   return sourceRule.declarations.every((declaration) => {
@@ -93,11 +87,11 @@ function collectDeclarations(rule: Rule): SourceStyleDeclaration[] {
 }
 
 /**
- * 选择器匹配 key（忽略格式化空白差异）
- * @example selectorKey('.a > .b') → '.a>.b'
- * @example selectorKey('.a,  .b') → '.a,.b'
- * @example selectorKey(' .a   .b:hover ') → '.a .b:hover'
+ * 归一化选择器为索引 key（忽略格式化空白差异）
+ * @example normalizeSelector('.a > .b') → '.a>.b'
+ * @example normalizeSelector('.a,  .b') → '.a,.b'
+ * @example normalizeSelector(' .a   .b:hover ') → '.a .b:hover'
  */
-function selectorKey(selector: string): string {
+export function normalizeSelector(selector: string): string {
   return selector.trim().replace(/\s*([>+~,])\s*/g, '$1').replace(/\s+/g, ' ');
 }

@@ -574,7 +574,7 @@ export const useCanvasStore = defineStore("canvas", {
     },
     /**
      * 将 HTML + CSS 代码解析后应用到画布，替换当前内容
-     * @returns 是否应用成功；解析失败时保留原画布不变
+     * @returns 是否应用成功
      */
     applyParsedCode(html: string, css: string): boolean {
       try {

@@ -42,7 +42,7 @@ export const DEFAULT_CANVAS_STYLE_RULES: ParsedCssRule[] = [
   },
 ];
 
-/** 常见 CSS 简写属性（浏览器无法序列化时可回退到原文透传） */
+/** 常见 CSS 简写属性 */
 export const CSS_SHORTHAND_PROPERTIES = new Set([
   'animation',
   'background',

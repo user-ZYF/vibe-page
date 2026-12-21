@@ -15,8 +15,8 @@ function sanitizeStyleMap(style: Record<string, string>) {
 
 /** 净化元素属性表为额外保留属性 */
 function sanitizeElement(parsed: ParsedElement, type: CanvasElementTypeEnum) {
-  // style元素的内容会视为css代码的一部分，元素本身不进入画布
-  if (parsed.tagName === 'style' || BLOCKED_TAGS.has(parsed.tagName)) return null;
+  // style元素的内容会视为css代码的一部分，不进入画布
+  if (parsed.tagName === 'style') return null;
   // 非法或不允许出现在画布的标签名直接跳过
   if (!isAllowedTagName(parsed.tagName)) return null;
 
@@ -34,7 +34,8 @@ function sanitizeStyleRules(css: string, styleBlocks: ParsedStyleBlock[]): Parse
   const rules: ParsedCssRule[] = [];
   // 将一段 CSS 文本并入样式规则清单
   function pushCssRules(cssText: string) {
-    for (const rule of parseCss(cssText)) {
+    const parsedCss = parseCss(cssText);
+    for (const rule of parsedCss) {
       if (rule.type !== StyleRuleTypeEnum.EDITABLE) {
         if (!rule.ruleBlockText) continue;
         rule.ruleBlockText = sanitizeCssUrl(rule.ruleBlockText);
@@ -46,17 +47,18 @@ function sanitizeStyleRules(css: string, styleBlocks: ParsedStyleBlock[]): Parse
     }
   }
 
-  // 用户输入 CSS 先并入清单；style 元素内嵌样式排在其后
+  // 用户输入CSS靠前
   pushCssRules(css);
+  // style元素内部CSS靠后
   styleBlocks.forEach(({ css: blockCss, media }) => {
-    // media 属性剔除会破坏 @media 语法结构的字符，防止 CSS 注入逃逸
+    // 浏览器不会对media属性的值做约束
     const mediaText = media.replace(/[{};]/g, '').trim();
     pushCssRules(mediaText ? `@media ${mediaText} {\n${blockCss}\n}` : blockCss);
   });
   return rules;
 }
 
-/** HTML 文件导入和代码编辑共用的净化入口，不依赖组件实例。 */
+/** HTML 文件导入和代码编辑共用的净化入口，不依赖组件实例 */
 export function useCodeSanitizer() {
   return { sanitizeElement, sanitizeStyleMap, sanitizeStyleRules };
 }

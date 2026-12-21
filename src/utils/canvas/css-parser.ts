@@ -54,7 +54,7 @@ function parseCssRule(rule: CSSRule, sourceRules: Map<string, SourceStyleRule[]>
 
 /** 解析普通样式规则 */
 function parseStyleRule(rule: CSSStyleRule, sourceRules: Map<string, SourceStyleRule[]>): ParsedCssRule {
-  // 同名选择器按源码顺序消费
+  // 规则的原始内容
   const sourceRule = sourceRules.get(normalizeSelector(rule.selectorText))?.shift();
   const isSimple = isSimpleSelector(rule.selectorText);
   const canSplitDeclarations = !sourceRule || canSafelySplitDeclarations(sourceRule, rule.style);

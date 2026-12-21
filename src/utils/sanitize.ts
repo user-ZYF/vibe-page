@@ -44,10 +44,11 @@ export function resolveSafeTagName(tagName: string): string {
   return isAllowedTagName(tag) ? tag : GENERAL_FALLBACK_TAG_NAME;
 }
 
-/** 导入和通用元素渲染共用的属性过滤，保留空字符串形式的布尔属性。 */
+/** 属性过滤 */
 export function sanitizeAttributes(attributes: Record<string, string>): Record<string, string> {
   const result: Record<string, string> = {};
   Object.entries(attributes).forEach(([name, value]) => {
+    // 画布托管元素跳过
     if (CANVAS_MANAGED_ATTRIBUTES.has(name.toLowerCase())) return;
     const safeValue = sanitizeAttributeValue(name, value);
     if (safeValue !== null) result[name] = safeValue;

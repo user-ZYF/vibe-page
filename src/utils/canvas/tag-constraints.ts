@@ -117,7 +117,7 @@ function isDescendantTagAllowed(constraints: TagConstraints, descendant: CanvasI
 }
 
 /**
- * 按结构约束就地修剪子元素列表，返回过滤后的数组（非法子树整体丢弃）
+ * 按结构约束修剪子元素列表
  * @param children 待修剪的子元素列表
  * @param parentTag 直接父元素标签名
  * @param ancestorConstraints 祖先级后代约束链（递归内部传递）
@@ -131,7 +131,7 @@ export function normalizeChildren(
   return children.filter((child) => {
     const tag = resolveElementTag(child);
     if (!isChildPlacementAllowed(constraints, tag, parentTag)) return false;
-    /** 校验所有祖先级的后代约束 */
+    // 校验所有祖先级的后代约束
     if (ancestorConstraints.some((c) => !isTagAllowed(tag, c.descendantIncludeTags, c.descendantExcludeTags))) return false;
     if (isParentElement(child)) {
       const hasDescendantRules = constraints !== undefined

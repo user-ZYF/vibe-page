@@ -69,10 +69,10 @@ type SimpleRuleMap = Map<string, ParsedCssRule>
 
 /** 
  * 将 source 的声明按级联规则归并进 target
- * 新属性直接写入，同名属性由胜出者保留
- */
+*/
 function mergeDeclarationMap(target: Record<string, string>, source: Record<string, string>) {
   Object.entries(source).forEach(([prop, fresh]) => {
+    // 新属性直接写入，同名属性胜出者保留
     if (declarationWins(fresh, target[prop])) {
       target[prop] = fresh
     }
@@ -80,7 +80,7 @@ function mergeDeclarationMap(target: Record<string, string>, source: Record<stri
 }
 
 /**
- * 优先级高的声明覆盖优先级低的声明（保证同名选择器中任一声明最多只出现一次）
+ * 同名选择器只保留优先级最高的样式声明
  */
 function dedupeDeclarations(
   selector: string,
@@ -114,8 +114,10 @@ function mergeInlineStyleIntoIdRule(
   sanitizeStyleMap(inlineStyle)
   const idRule = ruleMap.get(selector)
   if (idRule) {
+    // 已有idRule直接合进去
     mergeDeclarationMap(idRule.style, inlineStyle)
   } else {
+    // 没有就新建一条
     const newRule: ParsedCssRule = { type: StyleRuleTypeEnum.EDITABLE, selector, style: { ...inlineStyle } }
     styleRules.push(newRule)
     ruleMap.set(selector, newRule)
@@ -142,8 +144,9 @@ function resolveElementType(parsed: ParsedElement): CanvasElementTypeEnum | unde
   return TAG_TO_TYPE[parsed.tagName]
 }
 
-/** 解析元素 id：合法且未被占用时保留原 id，否则使用回退值（默认生成新 id），并登记占用 */
+/** 解析元素 id */
 function resolveElementId(rawId: string, usedIds: Set<string>, fallbackId?: string): string {
+  // rawId合法时直接使用，不合法时使用fallbackId或新生成一个id
   const id = CSS_NAME_REGEX.test(rawId) && !usedIds.has(rawId) ? rawId : (fallbackId ?? generateId())
   usedIds.add(id)
   return id
@@ -173,7 +176,7 @@ function buildElement(
   styleRules: ParsedCssRule[],
   ruleMap: SimpleRuleMap
 ): CanvasInnerElement | null {
-  // 纯文本节点（无 HTML 标签，不需要 #id 规则）
+  // 纯文本节点
   if (parsed.isText) {
     const base = buildBase(parsed, CanvasElementTypeEnum.TEXT, usedIds)
     return { ...base, text: parsed.textContent.trim() } as CanvasTextElement
@@ -186,7 +189,7 @@ function buildElement(
   const base = buildBase(parsed, type, usedIds, extraAttrs);
 
   if (type === CanvasElementTypeEnum.GENERAL) {
-    // 行内样式转移（与已知元素一致，合并进 #id 规则）
+    // 行内样式转移
     mergeInlineStyleIntoIdRule(`#${base.id}`, parsed.style, styleRules, ruleMap)
     return {
       ...base,
@@ -375,12 +378,12 @@ function buildRootPatch(
   if (!hasBodyInfo) return null
   // body id 合法且不与子元素冲突时采用，否则回退到当前根 id，保证样式规则引用稳定
   const id = resolveElementId(rawId, usedIds, fallbackId)
-  // 行内样式合并进根元素 #id 规则（与其他元素行为一致）
+  // 行内样式合并进根元素 #id 规则
   mergeInlineStyleIntoIdRule(`#${id}`, body.style, styleRules, ruleMap)
   return { id, classes: buildClasses(body.classes) }
 }
 
-/** 将解析后的文档和净化后的样式规则映射为画布结构。 */
+/** 将解析后的文档和净化后的样式规则映射为画布结构 */
 export function buildParsedCanvas(
   { body, children: parsedElements }: ParsedDocument,
   rules: ParsedCssRule[],
@@ -400,7 +403,7 @@ export function buildParsedCanvas(
     styleRules.push(rule);
   }
   const usedIds = new Set<string>()
-  // 按结构约束修剪导入的元素树，剔除非法嵌套（DOMParser 只修解析级问题，内容模型违规如游离 li 会保留）
+  // DOMParser不会处理【li必须是ul的直接孩子】等类似情况，需要手动处理
   const children = normalizeChildren(
     buildChildren(parsedElements, usedIds, styleRules, ruleMap),
     ELEMENT_TYPE_TAG_MAP[CanvasElementTypeEnum.ROOT]
@@ -409,7 +412,7 @@ export function buildParsedCanvas(
   // body 标签属性映射到根元素补丁（行内样式同样合并进根元素 #id 规则）
   const rootPatch = buildRootPatch(body, usedIds, styleRules, ruleMap, rootId)
 
-  // 为被引用但无 CSS 规则的 class 补充空白样式配置，避免引用丢失
+  // 为被引用但无 CSS 规则的 class 补充空白样式配置
   const definedClassNames = new Set(
     styleRules
       .filter((r) => r.type === StyleRuleTypeEnum.EDITABLE && r.selector.startsWith('.'))
